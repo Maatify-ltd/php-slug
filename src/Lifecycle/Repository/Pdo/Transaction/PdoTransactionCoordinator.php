@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\Slug\Lifecycle\Repository\Pdo\Transaction;
 
 use PDO;
+use PDOException;
 use Maatify\Slug\Lifecycle\Exception\SlugTransactionParticipationException;
 use Maatify\Slug\Lifecycle\Repository\Transaction\TransactionCoordinatorInterface;
 use Throwable;
@@ -55,10 +56,7 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
             }
 
             try {
-                // Finish only this transaction, irrespective of the Host's completion_type.
-                if ($this->pdo->exec('COMMIT AND NO CHAIN NO RELEASE') === false) {
-                    throw new SlugTransactionParticipationException('Unable to commit the package transaction.');
-                }
+                $this->commitOwnedOrThrow();
             } catch (SlugTransactionParticipationException $exception) {
                 try {
                     $this->rollbackOwnedOrThrow();
@@ -163,6 +161,20 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
             sprintf('RELEASE SAVEPOINT %s', $savepoint),
             'Unable to release the rolled-back package savepoint.',
         );
+    }
+
+    /** Commits an active owned transaction without chaining it or closing the session. */
+    private function commitOwnedOrThrow(): void
+    {
+        // Preserve PDO::commit()'s inactive-transaction error when issuing SQL directly.
+        if (! $this->pdo->inTransaction()) {
+            throw new PDOException('There is no active transaction');
+        }
+
+        // Finish only this transaction, irrespective of the Host's completion_type.
+        if ($this->pdo->exec('COMMIT AND NO CHAIN NO RELEASE') === false) {
+            throw new SlugTransactionParticipationException('Unable to commit the package transaction.');
+        }
     }
 
     /** Rolls back an active owned transaction. Explicit rollback requests require confirmation. */

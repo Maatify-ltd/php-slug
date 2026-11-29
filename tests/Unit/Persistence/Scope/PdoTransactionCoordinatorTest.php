@@ -79,9 +79,7 @@ final class PdoTransactionCoordinatorTest extends TestCase
 
     public function testOrdinaryFalseResultIsCommitted(): void
     {
-        $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::once())->method('inTransaction')->willReturn(false);
-        $pdo->expects(self::once())->method('beginTransaction')->willReturn(true);
+        $pdo = $this->ownedPdo(true);
         $pdo->expects(self::once())->method('exec')->with('COMMIT AND NO CHAIN NO RELEASE')->willReturn(0);
 
         self::assertSame(false, (new PdoTransactionCoordinator($pdo))->run(static fn(): bool => false));
@@ -111,7 +109,7 @@ final class PdoTransactionCoordinatorTest extends TestCase
     #[DataProvider('booleanCases')]
     public function testOwnedCommitFailureRetainsItsPrecedence(bool $activeAtCleanup): void
     {
-        $pdo = $this->ownedPdo($activeAtCleanup);
+        $pdo = $this->ownedPdo(true, $activeAtCleanup);
         $failure = new PDOException('Commit fault');
         $commands = $activeAtCleanup ? ['COMMIT AND NO CHAIN NO RELEASE', 'ROLLBACK AND NO CHAIN NO RELEASE'] : ['COMMIT AND NO CHAIN NO RELEASE'];
         $pdo->expects(self::exactly(count($commands)))->method('exec')->willReturnCallback(
@@ -146,13 +144,15 @@ final class PdoTransactionCoordinatorTest extends TestCase
         yield 'true' => [true];
     }
 
-    private function ownedPdo(bool|PDOException $cleanupState): PDO&MockObject
+    private function ownedPdo(bool|PDOException ...$statesAfterBegin): PDO&MockObject
     {
+        $states = [false];
+        foreach ($statesAfterBegin as $state) {
+            $states[] = $state instanceof PDOException ? $this->throwException($state) : $state;
+        }
+
         $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::exactly(2))->method('inTransaction')->willReturnOnConsecutiveCalls(
-            false,
-            $cleanupState instanceof PDOException ? $this->throwException($cleanupState) : $cleanupState,
-        );
+        $pdo->expects(self::exactly(count($states)))->method('inTransaction')->willReturnOnConsecutiveCalls(...$states);
         $pdo->expects(self::once())->method('beginTransaction')->willReturn(true);
         $pdo->expects(self::never())->method('commit');
         $pdo->expects(self::never())->method('rollBack');

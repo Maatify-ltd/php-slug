@@ -119,7 +119,7 @@ final class PdoOwnedRollbackConfirmationTest extends TestCase
     }
 
     #[DataProvider('deadlockCases')]
-    public function testOwnedRollbackRequestAfterServerDeadlock(bool $refreshStatus): void
+    public function testOwnedCompletionAfterServerDeadlock(bool $refreshStatus, bool $discard): void
     {
         $owned = $this->newTestConnection();
         $worker = proc_open(
@@ -132,10 +132,10 @@ final class PdoOwnedRollbackConfirmationTest extends TestCase
 
         try {
             self::assertSame('LOCKED', $this->readWorkerLine($pipes[1]));
-            $activeAtRollback = null;
+            $activeAtCompletion = null;
             try {
                 $result = (new PdoTransactionCoordinator($owned))->run(
-                    function () use ($owned, $pipes, $refreshStatus, &$activeAtRollback): PdoTransactionRollback {
+                    function () use ($owned, $pipes, $refreshStatus, $discard, &$activeAtCompletion): PdoTransactionRollback|string {
                         self::assertSame(2, $owned->exec("UPDATE $this->table SET marker=7 WHERE id IN (1, 66)"));
                         self::assertSame(7, $this->marker($owned, 66));
                         self::assertSame(0, $this->marker($this->observer, 66));
@@ -160,19 +160,27 @@ final class PdoOwnedRollbackConfirmationTest extends TestCase
                             self::assertSame(1, (int) $statement->fetchColumn());
                             self::assertTrue($statement->closeCursor());
                         }
-                        $activeAtRollback = $owned->inTransaction();
+                        $activeAtCompletion = $owned->inTransaction();
                         if ($refreshStatus) {
-                            self::assertFalse($activeAtRollback);
+                            self::assertFalse($activeAtCompletion);
                         }
 
-                        return new PdoTransactionRollback('discarded');
+                        return $discard ? new PdoTransactionRollback('discarded') : 'completed';
                     },
                 );
-                self::assertTrue($activeAtRollback);
+                self::assertTrue($discard, 'Commit unexpectedly reported success after the server rolled back the transaction.');
+                self::assertTrue($activeAtCompletion);
                 self::assertSame('discarded', $result);
             } catch (SlugTransactionParticipationException $exception) {
-                self::assertFalse($activeAtRollback);
-                $this->assertUnconfirmedRollback($exception);
+                self::assertFalse($activeAtCompletion);
+                if ($discard) {
+                    $this->assertUnconfirmedRollback($exception);
+                } else {
+                    self::assertSame('Unable to commit the package transaction.', $exception->getMessage());
+                    $previous = $exception->getPrevious();
+                    self::assertInstanceOf(PDOException::class, $previous);
+                    self::assertSame('There is no active transaction', $previous->getMessage());
+                }
             }
 
             self::assertSame(0, $this->marker($this->observer, 66));
@@ -193,11 +201,12 @@ final class PdoOwnedRollbackConfirmationTest extends TestCase
         self::assertSame(0, $workerExitCode);
     }
 
-    /** @return iterable<string, array{bool}> */
+    /** @return iterable<string, array{bool, bool}> */
     public static function deadlockCases(): iterable
     {
-        yield 'immediately after deadlock' => [false];
-        yield 'after successful query' => [true];
+        yield 'discard immediately after deadlock' => [false, true];
+        yield 'discard after successful query' => [true, true];
+        yield 'commit after successful query' => [true, false];
     }
 
     private function newTestConnection(): FaultInjectingMySqlPdo
