@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - phase-draft/rc-1
+      - codex/slug-rc3-umbrella
   push:
     branches:
       - main
       - phase-draft/rc-1
+      - codex/slug-rc3-umbrella
 
 permissions:
   contents: read
