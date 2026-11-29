@@ -202,23 +202,14 @@ function verifyComposerUpgrade(string $consumerRoot, string $packageRoot, array 
         $environment,
         'Install the former checkout trial',
     );
-    $packages = consumerPackages($consumerRoot);
-    if (! is_file($consumerRoot . '/composer.lock')
-        || ($packages['maatify/php-slug']['version'] ?? null) !== 'dev-persistence-trial'
-        || ($packages['maatify/php-persistence']['version_normalized'] ?? null) !== '1.0.0.0-RC2') {
-        throw new RuntimeException('The upgrade fixture must start with the old trial installed and locked.');
-    }
+    assertInstalledTrial($consumerRoot, 'dev-persistence-trial');
 
     $upgrade = [
         'composer', 'require', 'maatify/php-slug:1.0.0-rc.3@RC', '--with-all-dependencies',
         '--no-interaction', '--prefer-dist', '--no-progress',
     ];
     runProcess($upgrade, $consumerRoot, $environment, 'Upgrade Slug with the old root constraint');
-    $packages = consumerPackages($consumerRoot);
-    if (($packages['maatify/php-slug']['version'] ?? null) !== '1.0.0-rc.3'
-        || ($packages['maatify/php-persistence']['version_normalized'] ?? null) !== '1.0.0.0-RC2') {
-        throw new RuntimeException('The unchanged root requirement must keep Persistence on the old trial.');
-    }
+    assertInstalledTrial($consumerRoot, '1.0.0-rc.3');
     echo "CONSUMER_UPGRADE_STALE_ROOT=1.0.0-rc.2 OBSERVED\n";
 
     $mode = $keepDirectDependency ? 'direct' : 'transitive';
@@ -233,6 +224,8 @@ function verifyComposerUpgrade(string $consumerRoot, string $packageRoot, array 
     $locked = consumerPackages($consumerRoot, 'composer.lock')['maatify/php-persistence'] ?? null;
     if (! is_array($installed)
         || ! is_array($locked)
+        || ! is_array($installed['dist'] ?? null)
+        || ! is_array($locked['dist'] ?? null)
         || ($locked['version'] ?? null) !== ($installed['version'] ?? null)
         || ($locked['dist']['reference'] ?? null) !== ($installed['dist']['reference'] ?? null)) {
         throw new RuntimeException('The consumer lock must identify the installed Stable Persistence distribution.');
@@ -241,10 +234,26 @@ function verifyComposerUpgrade(string $consumerRoot, string $packageRoot, array 
     $manifest = readConsumerJson($consumerRoot . '/composer.json');
     $expected = $keepDirectDependency ? '^1.0' : null;
     if (($manifest['minimum-stability'] ?? null) !== 'stable'
+        || ! is_array($manifest['require'] ?? null)
         || ($manifest['require']['maatify/php-persistence'] ?? null) !== $expected) {
         throw new RuntimeException('The upgraded project must retain stable minimum stability and the intended root requirement.');
     }
     echo sprintf("CONSUMER_UPGRADE_MODE=%s PASS\n", $mode);
+}
+
+/** Verifies that the trial dependency is installed while the old root requirement is still present. */
+function assertInstalledTrial(string $consumerRoot, string $slugVersion): void
+{
+    $packages = consumerPackages($consumerRoot);
+    $slug = $packages['maatify/php-slug'] ?? null;
+    $persistence = $packages['maatify/php-persistence'] ?? null;
+    if (! is_file($consumerRoot . '/composer.lock')
+        || ! is_array($slug)
+        || ($slug['version'] ?? null) !== $slugVersion
+        || ! is_array($persistence)
+        || ($persistence['version_normalized'] ?? null) !== '1.0.0.0-RC2') {
+        throw new RuntimeException(sprintf('Expected Slug %s with Persistence RC.2 installed and locked.', $slugVersion));
+    }
 }
 
 /** @return array<array-key, mixed> */
