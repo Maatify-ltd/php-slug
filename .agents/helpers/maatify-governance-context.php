@@ -10,7 +10,7 @@
  * Deterministic JSON output with stable key ordering.
  *
  * Supported modes:
- *  - "canonical-source": Maatify/php-engineering-standards repository.
+ *  - "canonical-source": Maatify-ltd/php-engineering-standards repository.
  *  - "selective-adoption": Consumer repository with a single usable STANDARDS_MANIFEST.md.
  */
 
@@ -28,6 +28,11 @@ use Throwable;
 
 final class GovernanceContextHelper
 {
+    /**
+     * Authoritative path: github.com/maatify-ltd/php-engineering-standards.
+     * The former github.com/maatify path is retained only as a legacy alias so that historical
+     * manifests and local clones that still record it keep verifying; no behavior depends on the order.
+     */
     private const CANONICAL_REPOSITORY_IDENTITIES = [
         'github.com/maatify/php-engineering-standards',
         'github.com/maatify-ltd/php-engineering-standards',

@@ -3,7 +3,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-ci-workflow`
-- **Standard Version:** `7.0.0`
+- **Standard Version:** `8.0.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This document outlines the standard CI workflow architecture for reusable Composer artifacts in the Maatify ecosystem. It applies to standalone Composer packages and to an extractable Base Module Artifact Root when the check or service verifies that artifact as a reusable Package. It ensures a consistent, high-quality testing and static analysis baseline without coupling repository-specific values to this Standard.
@@ -95,6 +95,52 @@ When source-only canonical delivery is intended for exact target `X`, Release Ar
 Before Tag/Release/Publish authorization for target `X`, the source-only declaration MUST be re-evaluated against current applicable `ACTIVE` Decisions. If a materially applicable superseding Decision became authoritative after qualification but before that authorization, the release MUST be re-evaluated under the current governance; qualification-time evidence MUST NOT bypass the superseding policy. The affected verification and qualification MUST be repeated when that re-evaluation changes the applicable contract or evidence. A later Decision limited to future targets does not invalidate `X`'s qualification-time historical evidence.
 
 Deterministic structural facts SHOULD be automated by maintained tooling. Keyword/regex searches alone MUST NOT be the sole proof of release claims whose truth depends on document context; those claims require semantic review under `DOCUMENTATION_LIFECYCLE_STANDARD_AR.md`. A failed or incomplete check MUST block release qualification. Any content change to the release candidate after verification creates a new SHA and requires the applicable full verification and Release Artifact Verification on that exact SHA.
+
+#### Historical Artifact Checks After Publication
+
+After external Publication has been established, a repository MAY retain an archive check for the published exact version as a historical artifact check, including in the change that reconciles live default-branch documentation. Label the check as historical. Bind its CI and local invocation to the existing release tag, the independently recorded release-qualified SHA, the exact target, and the verifier contract applicable at qualification. Verify that the tag resolves to that SHA and that the verifier runs against the same checked-out SHA. A wrong or missing tag, wrong SHA, or checkout mismatch MUST fail before the verifier runs. Running the verifier from the pinned checkout is one implementation of this contract.
+
+Reconcile CI configuration, the documented local command, and the reference-guard regression tests together when moving the archive check to the historical reference. Keep each required merge check and Consumer Verification Harness on the actual PR integration or push SHA required by its contract. A required gate MUST continue to fail when any required check fails. Record the historical target, tag, qualified SHA, verifier reference and result independently of current integration evidence and of PAV under Section 2.6.
+
+For a newly selected release target, run required RAV on the actual candidate `main` SHA and exact target under Section 2.4. Historical evidence does not qualify the new target. Publication, tag immutability, and live documentation reconciliation remain governed by the Library Presentation Standard [§8.1.2](LIBRARY_PRESENTATION_STANDARD.md#812-release-artifact-identity-and-live-publication-presentation) and [§20.1](LIBRARY_PRESENTATION_STANDARD.md#201-release-integrity-and-curated-release-notes) and by `DEC-030`.
+
+##### Historical Reference Guard Example
+
+A neutral library has published `1.2.3`. Its live `main` records the publication date and active support state. The historical CI job checks out `refs/tags/v1.2.3` separately and supplies its configured ref as `RAV_REF` and its recorded qualification SHA as `RAV_SHA`. Obtain the SHA from retained qualification evidence independently of the tag lookup. Use the same step at the root of the pinned checkout in CI and locally. This example assumes a repository of regular tracked files and a checkout without additional local files. It disables Git object replacement for both the checks and the verifier, compares the actual files with the qualified Git blobs without checkout filters, and checks their executable state. The package-owned command takes the exact version and checked-out SHA.
+
+```bash
+set -euo pipefail
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_REPLACE_REF_BASE
+export GIT_NO_REPLACE_OBJECTS=1
+test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+expected_ref=refs/tags/v1.2.3
+test "${RAV_REF:?}" = "$expected_ref"
+test "$(git rev-parse --verify --quiet "$expected_ref^{commit}")" = "${RAV_SHA:?}"
+test "$(git rev-parse --verify 'HEAD^{commit}')" = "$RAV_SHA"
+checkout_changes="$(git status --porcelain --untracked-files=all --ignored=matching)"
+test -z "$checkout_changes"
+
+git ls-tree -r -z "$RAV_SHA" |
+  while IFS= read -r -d '' entry; do
+    metadata=${entry%%$'\t'*}
+    mode=${metadata%% *}
+    blob=${metadata##* }
+    path=${entry#*$'\t'}
+    test -f "$path"
+    test ! -L "$path"
+    test "$(git hash-object --no-filters -- "$path")" = "$blob"
+    case "$mode" in
+      100644) test ! -x "$path" ;;
+      100755) test -x "$path" ;;
+      *) exit 1 ;;
+    esac
+  done
+
+bash scripts/verify-release-artifact.sh 1.2.3 "$RAV_SHA"
+```
+
+The matching checkout reaches the verifier. A missing or incorrect tag, a SHA inconsistent with the tag, or live `main` in place of the historical checkout fails before invocation. Regression checks detect removal of either reference guard. A modified verifier or other qualified input also fails, even when Git status reports a clean checkout because of index flags or replacement refs. When `1.3.0` is selected for qualification, its required RAV uses the actual `main` candidate SHA and target `1.3.0`. The historical check and the current integration checks retain their separate references.
 
 ### 2.6 Published Artifact Verification
 
@@ -526,10 +572,17 @@ Any applicable reusable Composer artifact in the Maatify ecosystem MUST verify t
 * [ ] a required Consumer Verification Harness runs as a fail-closed gate, preserves clean-state repeatability, and is included in the stable aggregate gate when relevant
 * [ ] meaningful integration boundaries run the full applicable verification set, while reduced runs still include every check tied directly to a changed contract
 * [ ] Release Artifact Verification passes on the exact SHA and target before release qualification, with local/CI-equivalent invocation and semantic review where needed
+* [ ] Any retained historical archive check is tied to its existing tag, exact qualified SHA and verifier contract, with fail-closed reference guards and local parity; required integration and new release qualification use their respective exact SHAs
 * [ ] Published Artifact Verification uses an isolated clean Composer environment, proves actual source/dist installation mode, inspects the actual delivered artifact and complete required-file set, and retains exact identity/reference/content evidence independently of the Consumer Verification Harness
 * [ ] an already-published exact version is never retagged or silently replaced as a content correction
 
 ## 20. Version History
+
+### `8.0.0`
+
+- [Issue #219](https://github.com/Maatify-ltd/php-engineering-standards/issues/219): require exact historical release references, fail-closed checkout guards and coordinated CI/local/test reconciliation when retaining archive verification after Publication. A historical check previously bound to live `HEAD` can require a change. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen baseline `7.0.0`, artifact blob `d1fca42e0d289a1125ed902d6c1d3223f766661f` at completed VALID Adoption Commit `c1dbb2da062a35c45638abf2bcb2ae210140eb5d`. The cumulative calculation yields Mutable Candidate `8.0.0`.
+- The Project Owner [approved Version Finalization at `8.0.0`](https://github.com/Maatify-ltd/php-engineering-standards/pull/218#issuecomment-7247363905) on 2026-11-29 for reviewed head `0199af210db367eb5368ea8e758b259e07964f61`.
 
 ### `4.0.0`
 
