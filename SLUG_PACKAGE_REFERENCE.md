@@ -490,6 +490,8 @@ There are no local pagination DTOs, enums, or paginator, and the Host does not i
 - From published Slug RC.2, replace imports of the legacy `Maatify\Persistence\Pdo\Pagination\PageRequest` and `PageResult` with the request and result types above. Update consumer type hints and implementations of `SlugManagementQueryInterface` to match. The pagination response still uses `data` and `pagination` keys.
 - From a checkout that used `maatify/php-persistence 1.0.0-rc.2`, sort-direction aliases `ASC` and `DESC` still work and their backing values stay uppercase. The case names now use `Asc` and `Desc`. Decode native serialized enum values from Persistence RC.2 before upgrading or rebuild affected caches. When constructing Persistence result DTOs directly, use canonical sort keys without trailing newlines. See the [Persistence 1.0.0 upgrade notes](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0).
 
+If the former checkout trial left a direct `maatify/php-persistence:1.0.0-rc.2@RC` requirement in your application, follow the [Composer upgrade steps](README.md#upgrading-from-the-persistence-rc2-trial). Stage the removal or the Stable replacement of the root requirement before updating Slug and its dependencies together. The revised lock file should resolve Persistence to a Stable 1.x release.
+
 ### 10.1 Operational Read / Reporting
 
 ```text

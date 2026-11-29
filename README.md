@@ -81,6 +81,26 @@ composer require maatify/php-slug:1.0.0-rc.3@RC
 
 **Upgrading from RC.2.** First ensure your PHP version meets the requirements above. Stop Slug traffic and apply the additive `003_registry_lock_projection.sql` migration before enabling the RC.3 persisted runtime. Follow the [schema upgrade guide](schema/mysql/README.md#installation-and-upgrade) for the backfill and verification steps. Update any pagination imports from the retired `maatify/persistence` dependency to the [types from `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination).
 
+## Upgrading from the Persistence RC.2 trial
+
+If your project used the checkout trial and still requires `maatify/php-persistence:1.0.0-rc.2@RC` directly, update that requirement before installing Slug RC.3 after publication. Composer can otherwise retain Persistence RC.2 in your lock file.
+
+If Slug alone needs Persistence, remove the direct requirement and let Slug resolve it:
+
+```bash
+composer remove maatify/php-persistence --no-update
+composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
+```
+
+If your application also uses Persistence directly, keep the requirement and change it to Stable Major 1:
+
+```bash
+composer require 'maatify/php-persistence:^1.0' --no-update
+composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
+```
+
+Keep `minimum-stability` set to `stable` in both cases. Check that `composer show maatify/php-persistence` reports a stable 1.x version and commit the updated `composer.json` and `composer.lock` for your application.
+
 ## Published RC.2
 
 `1.0.0-rc.2` was the published version at RC.3 qualification. To install that exact earlier version:

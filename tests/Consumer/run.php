@@ -52,6 +52,7 @@ for ($run = 1; $run <= 2; $run++) {
 
         dropPackageSchema($database);
         assertNoPackageTables($database);
+        verifyComposerUpgrade($consumerRoot . '/upgrade', $packageRoot, $environment, keepDirectDependency: $run === 2);
         echo sprintf("CONSUMER_HARNESS_RUN=%d PASS\n", $run);
     } finally {
         try {
@@ -66,7 +67,7 @@ for ($run = 1; $run <= 2; $run++) {
     }
 }
 
-echo "CONSUMER_HARNESS PASS (2 clean consumer and database runs)\n";
+echo "CONSUMER_HARNESS PASS (2 clean consumer and database runs, 2 Composer upgrade paths)\n";
 
 /** @return array{SLUG_TEST_DB_HOST: string, SLUG_TEST_DB_PORT: string, SLUG_TEST_DB_NAME: string, SLUG_TEST_DB_USER: string, SLUG_TEST_DB_PASSWORD: string} */
 function databaseConfiguration(): array
@@ -141,19 +142,20 @@ function assertNoPackageTables(PDO $pdo): void
     }
 }
 
-/** Writes the temporary consumer's path-based Composer manifest. */
-function writeConsumerComposerJson(string $consumerRoot, string $packageRoot): void
+/** Writes a fresh consumer manifest or a fixture representing the former checkout trial. */
+function writeConsumerComposerJson(string $consumerRoot, string $packageRoot, bool $upgrade = false): void
 {
+    $candidateVersion = $upgrade ? '1.0.0-rc.3' : 'dev-slug-consumer';
     $composer = [
         'name' => 'maatify/php-slug-consumer-harness',
         'description' => 'Temporary external consumer used by the php-slug verification harness.',
         'repositories' => [[
             'type' => 'path',
             'url' => $packageRoot,
-            'canonical' => true,
+            'canonical' => ! $upgrade,
             'options' => [
                 'symlink' => false,
-                'versions' => ['maatify/php-slug' => 'dev-slug-consumer'],
+                'versions' => ['maatify/php-slug' => $candidateVersion],
             ],
         ]],
         'require' => [
@@ -166,21 +168,115 @@ function writeConsumerComposerJson(string $consumerRoot, string $packageRoot): v
             'sort-packages' => true,
         ],
     ];
+    if ($upgrade) {
+        // The former checkout was never published. Model its dependency declaration in Composer.
+        $composer['repositories'][] = [
+            'type' => 'package',
+            'package' => [
+                'name' => 'maatify/php-slug',
+                'version' => 'dev-persistence-trial',
+                'type' => 'metapackage',
+                'require' => ['maatify/php-persistence' => '>=1.0.0-rc.2 <=1.0.0-rc.2'],
+            ],
+        ];
+        $composer['require'] = [
+            'maatify/php-slug' => 'dev-persistence-trial@dev',
+            'maatify/php-persistence' => '1.0.0-rc.2@RC',
+        ];
+    }
     writeFile($consumerRoot . '/composer.json', json_encode($composer, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
+}
+
+/**
+ * Runs the documented Composer upgrade in one installed consumer project.
+ *
+ * @param array<string, string> $environment
+ */
+function verifyComposerUpgrade(string $consumerRoot, string $packageRoot, array $environment, bool $keepDirectDependency): void
+{
+    mkdirOrFail($consumerRoot);
+    writeConsumerComposerJson($consumerRoot, $packageRoot, upgrade: true);
+    runProcess(
+        ['composer', 'update', '--no-interaction', '--prefer-dist', '--no-progress'],
+        $consumerRoot,
+        $environment,
+        'Install the former checkout trial',
+    );
+    $packages = consumerPackages($consumerRoot);
+    if (! is_file($consumerRoot . '/composer.lock')
+        || ($packages['maatify/php-slug']['version'] ?? null) !== 'dev-persistence-trial'
+        || ($packages['maatify/php-persistence']['version_normalized'] ?? null) !== '1.0.0.0-RC2') {
+        throw new RuntimeException('The upgrade fixture must start with the old trial installed and locked.');
+    }
+
+    $upgrade = [
+        'composer', 'require', 'maatify/php-slug:1.0.0-rc.3@RC', '--with-all-dependencies',
+        '--no-interaction', '--prefer-dist', '--no-progress',
+    ];
+    runProcess($upgrade, $consumerRoot, $environment, 'Upgrade Slug with the old root constraint');
+    $packages = consumerPackages($consumerRoot);
+    if (($packages['maatify/php-slug']['version'] ?? null) !== '1.0.0-rc.3'
+        || ($packages['maatify/php-persistence']['version_normalized'] ?? null) !== '1.0.0.0-RC2') {
+        throw new RuntimeException('The unchanged root requirement must keep Persistence on the old trial.');
+    }
+    echo "CONSUMER_UPGRADE_STALE_ROOT=1.0.0-rc.2 OBSERVED\n";
+
+    $mode = $keepDirectDependency ? 'direct' : 'transitive';
+    $prepare = $keepDirectDependency
+        ? ['composer', 'require', 'maatify/php-persistence:^1.0', '--no-update', '--no-interaction']
+        : ['composer', 'remove', 'maatify/php-persistence', '--no-update', '--no-interaction'];
+    runProcess($prepare, $consumerRoot, $environment, 'Prepare the root dependency for Stable');
+    runProcess($upgrade, $consumerRoot, $environment, 'Apply the documented Slug upgrade');
+    assertPersistenceInstallation($consumerRoot);
+
+    $installed = consumerPackages($consumerRoot)['maatify/php-persistence'] ?? null;
+    $locked = consumerPackages($consumerRoot, 'composer.lock')['maatify/php-persistence'] ?? null;
+    if (! is_array($installed)
+        || ! is_array($locked)
+        || ($locked['version'] ?? null) !== ($installed['version'] ?? null)
+        || ($locked['dist']['reference'] ?? null) !== ($installed['dist']['reference'] ?? null)) {
+        throw new RuntimeException('The consumer lock must identify the installed Stable Persistence distribution.');
+    }
+
+    $manifest = readConsumerJson($consumerRoot . '/composer.json');
+    $expected = $keepDirectDependency ? '^1.0' : null;
+    if (($manifest['minimum-stability'] ?? null) !== 'stable'
+        || ($manifest['require']['maatify/php-persistence'] ?? null) !== $expected) {
+        throw new RuntimeException('The upgraded project must retain stable minimum stability and the intended root requirement.');
+    }
+    echo sprintf("CONSUMER_UPGRADE_MODE=%s PASS\n", $mode);
+}
+
+/** @return array<array-key, mixed> */
+function readConsumerJson(string $path): array
+{
+    $contents = file_get_contents($path);
+    if ($contents === false) {
+        throw new RuntimeException(sprintf('Unable to read consumer Composer data from %s.', basename($path)));
+    }
+    $data = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
+    if (! is_array($data) || array_is_list($data)) {
+        throw new RuntimeException(sprintf('Invalid consumer Composer data in %s.', basename($path)));
+    }
+
+    return $data;
+}
+
+/** @return array<array-key, mixed> */
+function consumerPackages(string $consumerRoot, string $metadataPath = 'vendor/composer/installed.json'): array
+{
+    $metadata = readConsumerJson($consumerRoot . '/' . $metadataPath);
+    if (! is_array($metadata['packages'] ?? null)) {
+        throw new RuntimeException(sprintf('Invalid package metadata in %s.', $metadataPath));
+    }
+
+    return array_column($metadata['packages'], null, 'name');
 }
 
 /** Checks the exact published dependency installed in the external project. */
 function assertPersistenceInstallation(string $consumerRoot): void
 {
-    $contents = file_get_contents($consumerRoot . '/vendor/composer/installed.json');
-    if ($contents === false) {
-        throw new RuntimeException('Composer installation metadata is unavailable in the consumer.');
-    }
-    $installed = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
-    if (! is_array($installed) || ! is_array($installed['packages'] ?? null)) {
-        throw new RuntimeException('Composer installation metadata is invalid in the consumer.');
-    }
-    $packages = array_column($installed['packages'], null, 'name');
+    $packages = consumerPackages($consumerRoot);
     $persistence = $packages['maatify/php-persistence'] ?? null;
     if (isset($packages['maatify/persistence']) || ! is_array($persistence)) {
         throw new RuntimeException('The consumer must install maatify/php-persistence without the legacy package.');

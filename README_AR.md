@@ -63,6 +63,26 @@ composer require maatify/php-slug:1.0.0-rc.3@RC
 
 **الترقية من RC.2.** تحقّق أولًا من أن إصدار PHP يطابق المتطلبات أعلاه. أوقف حركة Slug وطبّق الترحيل الإضافي `003_registry_lock_projection.sql` قبل تشغيل مسار التخزين في RC.3. اتبع [دليل ترقية قاعدة البيانات](schema/mysql/README.md#installation-and-upgrade) لاستكمال ملء البيانات والتحقق. حدّث استيرادات أنواع الترقيم من اعتماد `maatify/persistence` السابق إلى [أنواع `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination).
 
+## الترقية من تجربة Persistence RC.2
+
+إذا استخدم مشروعك نسخة التجربة من المستودع ولا يزال يطلب `maatify/php-persistence:1.0.0-rc.2@RC` مباشرةً، عدّل القيد قبل تثبيت Slug RC.3 بعد نشرها. قد يبقي Composer نسخة Persistence RC.2 في ملف القفل إذا ظل القيد القديم موجودًا.
+
+لو Slug وحدها تستخدم Persistence، احذف القيد المباشر وسيحل Composer الاعتماد عن طريق Slug:
+
+```bash
+composer remove maatify/php-persistence --no-update
+composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
+```
+
+لو تطبيقك يستخدم Persistence مباشرةً أيضًا، أبقِ الاعتماد وغيّر قيده إلى Stable Major 1:
+
+```bash
+composer require 'maatify/php-persistence:^1.0' --no-update
+composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
+```
+
+أبقِ `minimum-stability` على `stable` في الحالتين. تحقّق باستخدام `composer show maatify/php-persistence` من أن النسخة المثبتة Stable ضمن `1.x`، واحفظ تحديثات `composer.json` و`composer.lock` في مستودع تطبيقك.
+
 ## النسخة المنشورة RC.2
 
 كانت `1.0.0-rc.2` النسخة المنشورة عند تأهيل RC.3. لتثبيت النسخة السابقة نفسها:
