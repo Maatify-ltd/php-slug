@@ -52,13 +52,11 @@ function verifyReleaseMarkers(PharData $artifact, string $target): void
         throw new RuntimeException('Archived composer.json must not declare a version key.');
     }
     $number = '(?:0|[1-9][0-9]*)';
-    $version = $number . '\\.' . $number . '\\.' . $number . '-rc\\.' . $number;
-    if (preg_match('/\A=?(' . $version . ')\z/', $dependency, $match) !== 1
-        && preg_match('/\A>=(' . $version . ')\h+<=\1\z/', $dependency, $match) !== 1) {
-        throw new RuntimeException('The archived Persistence trial constraint must pin exactly one RC.');
+    if (preg_match('/\A\^1\.' . $number . '(?:\.' . $number . ')?\z/', $dependency) !== 1) {
+        throw new RuntimeException('The archived Persistence constraint must declare a Stable Major 1 caret range.');
     }
 
-    $install = 'composer require maatify/php-slug:' . $target . '@RC maatify/php-persistence:' . $match[1] . '@RC';
+    $install = 'composer require maatify/php-slug:' . $target . '@RC';
     foreach (RELEASE_READMES as $name => [$publicationTitle, $installationTitle, $label]) {
         $document = parseReleaseMarkdown(artifactDocument($artifact, $name), $name);
         $publication = markdownSections($document, $publicationTitle);

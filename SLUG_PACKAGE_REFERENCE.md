@@ -55,13 +55,13 @@ The package has no Host foreign keys, Host table joins, or Host repository depen
 
 ## 3. Supported State and Installation
 
-Once RC.3 is published through Packagist, install the exact versions with:
+Once RC.3 is published through Packagist, install the exact Slug version with:
 
 ```bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-slug:1.0.0-rc.3@RC
 ```
 
-The two explicit `@RC` allowances let the project keep `minimum-stability` set to `stable`. The examples below describe RC.3. For RC.2, see its [tagged Composer manifest](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/composer.json).
+The explicit `@RC` allowance applies to Slug. Keep `minimum-stability` set to `stable` so Composer resolves the compatible Stable Persistence dependency declared by Slug. The examples below describe RC.3. For RC.2, see its [tagged Composer manifest](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/composer.json).
 
 The Runtime provides implemented examples. The current stateless construction path is:
 
@@ -118,7 +118,7 @@ The following requirements are implemented in the repository:
 | Database adapter | PDO MySQL with MySQL-compatible semantics |
 | MySQL | Server `8.0.36` as the CI reproducibility target |
 | MariaDB | Server `12.3.2` for focused PDO and snapshot verification, with the session requirement in [§9](#9-persistence-transactions-and-concurrency) |
-| Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence 1.0.0-rc.2` (temporary RC dependency) |
+| Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence ^1.0` |
 | Evidence tools | `phpstan/phpstan ^2.1`, `phpunit/phpunit ^11.5`, `friendsofphp/php-cs-fixer ^3.94` in `require-dev` |
 
 Newer PHP 8 minors admitted by Composer require minor-specific security and compatibility evidence before they can be listed as supported.
@@ -484,6 +484,11 @@ maxPerPage = 100
 | `listAliases`, `inspectRegistry`, `searchScopes`, `searchBindings`, `searchRegistry` | `id ASC` | `id ASC` |
 
 There are no local pagination DTOs, enums, or paginator, and the Host does not interpret these contracts through generic filters or an Admin UI.
+
+### Pagination upgrade
+
+- From published Slug RC.2, replace imports of the legacy `Maatify\Persistence\Pdo\Pagination\PageRequest` and `PageResult` with the request and result types above. Update consumer type hints and implementations of `SlugManagementQueryInterface` to match. The pagination response still uses `data` and `pagination` keys.
+- From a checkout that used `maatify/php-persistence 1.0.0-rc.2`, sort-direction aliases `ASC` and `DESC` still work and their backing values stay uppercase. The case names now use `Asc` and `Desc`. Decode native serialized enum values from Persistence RC.2 before upgrading or rebuild affected caches. When constructing Persistence result DTOs directly, use canonical sort keys without trailing newlines. See the [Persistence 1.0.0 upgrade notes](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0).
 
 ### 10.1 Operational Read / Reporting
 

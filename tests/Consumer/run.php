@@ -157,7 +157,6 @@ function writeConsumerComposerJson(string $consumerRoot, string $packageRoot): v
             ],
         ]],
         'require' => [
-            'maatify/php-persistence' => '1.0.0-rc.2@RC',
             'maatify/php-slug' => 'dev-slug-consumer@dev',
         ],
         'minimum-stability' => 'stable',
@@ -183,22 +182,42 @@ function assertPersistenceInstallation(string $consumerRoot): void
     }
     $packages = array_column($installed['packages'], null, 'name');
     $persistence = $packages['maatify/php-persistence'] ?? null;
-    $reference = '71dc61548e48fd053376db69149a00bc87069b70';
+    if (isset($packages['maatify/persistence']) || ! is_array($persistence)) {
+        throw new RuntimeException('The consumer must install maatify/php-persistence without the legacy package.');
+    }
+
+    $version = $persistence['version'] ?? null;
     if (
-        isset($packages['maatify/persistence'])
-        || ! is_array($persistence)
-        || ! is_array($persistence['source'] ?? null)
-        || ! is_array($persistence['dist'] ?? null)
-        || ($persistence['version_normalized'] ?? null) !== '1.0.0.0-RC2'
-        || ($persistence['source']['reference'] ?? null) !== $reference
-        || ($persistence['dist']['reference'] ?? null) !== $reference
-        || ($persistence['dist']['type'] ?? null) !== 'zip'
-        || ($persistence['dist']['url'] ?? null) !== 'https://api.github.com/repos/Maatify-ltd/php-persistence/zipball/' . $reference
+        ! is_string($version)
+        || preg_match('/\Av?(1\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z/', $version, $matches) !== 1
+        || ($persistence['version_normalized'] ?? null) !== $matches[1] . '.0'
+    ) {
+        throw new RuntimeException('The consumer must resolve a stable release of maatify/php-persistence within Major 1.');
+    }
+
+    $source = $persistence['source'] ?? null;
+    $dist = $persistence['dist'] ?? null;
+    if (! is_array($source) || ! is_array($dist)) {
+        throw new RuntimeException('Composer did not report both the Persistence source and dist metadata.');
+    }
+    $reference = $source['reference'] ?? null;
+    if (
+        ! is_string($reference)
+        || preg_match('/\A[0-9a-f]{40}\z/', $reference) !== 1
+        || ($source['type'] ?? null) !== 'git'
+        || ($source['url'] ?? null) !== 'https://github.com/Maatify-ltd/php-persistence.git'
+        || ($dist['reference'] ?? null) !== $reference
+        || ($dist['type'] ?? null) !== 'zip'
+        || ($dist['url'] ?? null) !== 'https://api.github.com/repos/Maatify-ltd/php-persistence/zipball/' . $reference
         || ($persistence['installation-source'] ?? null) !== 'dist'
     ) {
-        throw new RuntimeException('The consumer must install the pinned php-persistence RC from dist without the legacy package.');
+        throw new RuntimeException('The consumer must install the official Persistence zip dist matching the resolved source reference.');
     }
-    echo "CONSUMER_PERSISTENCE_DIST=1.0.0-rc.2@71dc615 PASS\n";
+    if ($matches[1] === '1.0.0' && $reference !== 'c6aeab8863aa34a43387d0698c42e50841cfa263') {
+        throw new RuntimeException('The resolved Persistence 1.0.0 does not match the qualified release reference.');
+    }
+
+    echo sprintf("CONSUMER_PERSISTENCE_DIST=%s@%s PASS\n", $version, $reference);
 }
 
 /** Writes the standalone consumer workflow executed against the installed package. */
