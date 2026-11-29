@@ -152,6 +152,7 @@ final class PerCs31Verifier
         $this->verifyAnonymousClassAttributes($file, $source, $tokens);
         $this->verifyEnumConstantVisibility($file, $tokens);
         $this->verifyEnumCaseNames($file, $tokens);
+        $this->verifyBinaryOperatorPlacement($file, $tokens);
         $this->verifyArrayOpeningBracket($file, $tokens);
         $this->verifyMethodArgumentLayout($file, $tokens);
     }
@@ -517,6 +518,298 @@ final class PerCs31Verifier
                 $this->error($file, $tokens[$name][2], sprintf('enum case "%s" MUST use PascalCase', $tokens[$name][1]));
             }
         }
+    }
+
+    /**
+     * Verifies binary operator placement and indentation, as PER-CS 3.1 §6.4 requires.
+     *
+     * When a statement is split at a binary operator, the operator begins the
+     * continuation line. At statement level that line is indented once relative to
+     * the line where the statement starts. Inside parentheses or square brackets it
+     * is indented at least once relative to the line of the opening bracket, as the
+     * multi-line condition example in PER-CS 3.1 §5.1 shows. A line break inside a
+     * comment between the operands also splits the statement. Ternary `?`/`:` and
+     * `|` (also used by union types) are not checked here.
+     *
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     */
+    private function verifyBinaryOperatorPlacement(string $file, array $tokens): void
+    {
+        $depths = $this->tokenDepths($tokens);
+        $openers = $this->enclosingOpeners($tokens);
+        $lines = $this->tokenLines($tokens);
+
+        foreach ($tokens as $index => $token) {
+            if (!$this->isCheckedBinaryOperator($tokens, $index)) {
+                continue;
+            }
+
+            $operator = is_array($token) ? $token[1] : $token;
+            $previous = $this->previousMeaningful($tokens, $index);
+            $next = $this->nextMeaningful($tokens, $index);
+
+            if ($next !== null && $this->containsNewline($tokens, $index + 1, $next)) {
+                $this->error($file, $lines[$index], sprintf('operator "%s" MUST begin the continuation line, not end the previous one', $operator));
+                continue;
+            }
+
+            if (!$this->startsLine($tokens, $index)) {
+                if ($previous !== null && $this->containsNewline($tokens, $previous + 1, $index)) {
+                    $this->error($file, $lines[$index], sprintf('operator "%s" MUST begin the continuation line', $operator));
+                }
+
+                continue;
+            }
+
+            $actual = $this->lineIndentFromTokens($tokens, $index);
+            $opener = $openers[$index];
+
+            if ($opener !== null && ($tokens[$opener] === '(' || $tokens[$opener] === '[')) {
+                $minimum = $this->lineIndentFromTokens($tokens, $opener) + 4;
+
+                if ($actual < $minimum) {
+                    $this->error($file, $lines[$index], sprintf('operator "%s" continuation inside brackets MUST be indented at least once (expected at least %d spaces, found %d)', $operator, $minimum, $actual));
+                }
+
+                continue;
+            }
+
+            $references = $this->expressionReferenceLineStarts($tokens, $depths, $lines, $index);
+
+            if ($references === []) {
+                continue;
+            }
+
+            $expected = array_values(array_unique(array_map(
+                fn(int $reference): int => $this->lineIndentFromTokens($tokens, $reference) + 4,
+                $references,
+            )));
+
+            if (!in_array($actual, $expected, true)) {
+                $this->error($file, $lines[$index], sprintf('operator "%s" continuation MUST be indented once (expected %s spaces, found %d)', $operator, implode(' or ', $expected), $actual));
+            }
+        }
+    }
+
+    /** @param list<array{0:int,1:string,2:int}|string> $tokens */
+    private function isCheckedBinaryOperator(array $tokens, int $index): bool
+    {
+        $token = $tokens[$index];
+
+        if (is_string($token)) {
+            if (in_array($token, ['.', '/', '%', '<', '>', '^'], true)) {
+                return true;
+            }
+
+            if (!in_array($token, ['+', '-', '*', '&'], true)) {
+                return false;
+            }
+
+            $previous = $this->previousMeaningful($tokens, $index);
+
+            return $previous !== null && $this->endsOperand($tokens[$previous]);
+        }
+
+        $operators = [
+            T_COALESCE, T_BOOLEAN_AND, T_BOOLEAN_OR, T_LOGICAL_AND, T_LOGICAL_OR, T_LOGICAL_XOR,
+            T_IS_EQUAL, T_IS_NOT_EQUAL, T_IS_IDENTICAL, T_IS_NOT_IDENTICAL,
+            T_IS_SMALLER_OR_EQUAL, T_IS_GREATER_OR_EQUAL, T_SPACESHIP,
+            T_POW, T_SL, T_SR, T_INSTANCEOF,
+        ];
+
+        if (defined('T_PIPE')) {
+            $operators[] = constant('T_PIPE');
+        }
+
+        return in_array($token[0], $operators, true);
+    }
+
+    /** @param array{0:int,1:string,2:int}|string $token */
+    private function endsOperand(array|string $token): bool
+    {
+        if (is_string($token)) {
+            return in_array($token, [')', ']', '}', '"', '`'], true);
+        }
+
+        return in_array($token[0], [
+            T_VARIABLE, T_LNUMBER, T_DNUMBER, T_CONSTANT_ENCAPSED_STRING, T_STRING,
+            T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_END_HEREDOC,
+            T_CLASS_C, T_DIR, T_FILE, T_FUNC_C, T_LINE, T_METHOD_C, T_NS_C, T_TRAIT_C,
+            T_STATIC,
+        ], true);
+    }
+
+    /**
+     * Finds the first tokens of the lines where the expressions enclosing an operator start.
+     *
+     * Walks back over earlier lines, skipping continuation lines and deeper nesting.
+     * A line starting with a ternary `?` or `:` or a match arm `=>` starts a nested
+     * expression and is collected before the walk continues. The walk stops at the
+     * line where the statement or element starts, or at a line outside the enclosing
+     * bracket.
+     *
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     * @param array<int, int> $depths
+     * @param array<int, int> $lines
+     * @return list<int>
+     */
+    private function expressionReferenceLineStarts(array $tokens, array $depths, array $lines, int $operator): array
+    {
+        $depth = $depths[$operator];
+        $references = [];
+
+        for ($index = $operator - 1; $index >= 0; $index--) {
+            $token = $tokens[$index];
+
+            if (is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG], true)) {
+                continue;
+            }
+
+            if ($lines[$index] === $lines[$operator] || !$this->startsLine($tokens, $index) || $depths[$index] > $depth) {
+                continue;
+            }
+
+            if ($depths[$index] === $depth && ($token === '?' || $token === ':' || (is_array($token) && $token[0] === T_DOUBLE_ARROW))) {
+                $references[] = $index;
+                continue;
+            }
+
+            if ($depths[$index] < $depth || !$this->isContinuationStart($token)) {
+                $references[] = $index;
+
+                return $references;
+            }
+        }
+
+        return $references;
+    }
+
+    /** @param array{0:int,1:string,2:int}|string $token */
+    private function isContinuationStart(array|string $token): bool
+    {
+        if (is_string($token)) {
+            return in_array($token, [')', ']', '}', '.', '+', '-', '*', '/', '%', '?', ':', '<', '>', '|', '&', '^'], true);
+        }
+
+        $operators = [
+            T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_COALESCE,
+            T_BOOLEAN_AND, T_BOOLEAN_OR, T_LOGICAL_AND, T_LOGICAL_OR, T_LOGICAL_XOR,
+            T_IS_EQUAL, T_IS_NOT_EQUAL, T_IS_IDENTICAL, T_IS_NOT_IDENTICAL,
+            T_IS_SMALLER_OR_EQUAL, T_IS_GREATER_OR_EQUAL, T_SPACESHIP,
+            T_POW, T_SL, T_SR, T_INSTANCEOF,
+        ];
+
+        if (defined('T_PIPE')) {
+            $operators[] = constant('T_PIPE');
+        }
+
+        return in_array($token[0], $operators, true);
+    }
+
+    /**
+     * Returns the bracket depth of each token; a closing bracket has the depth of its opener.
+     *
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     * @return array<int, int>
+     */
+    private function tokenDepths(array $tokens): array
+    {
+        $depths = [];
+        $depth = 0;
+
+        foreach ($tokens as $index => $token) {
+            if ($token === ')' || $token === ']' || $token === '}') {
+                $depth = max(0, $depth - 1);
+                $depths[$index] = $depth;
+                continue;
+            }
+
+            $depths[$index] = $depth;
+
+            if ($token === '(' || $token === '[' || $this->opensBrace($token)) {
+                $depth++;
+            }
+        }
+
+        return $depths;
+    }
+
+    /**
+     * Returns the index of the innermost opening bracket that encloses each token.
+     *
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     * @return array<int, int|null>
+     */
+    private function enclosingOpeners(array $tokens): array
+    {
+        $openers = [];
+        $stack = [];
+
+        foreach ($tokens as $index => $token) {
+            if ($token === ')' || $token === ']' || $token === '}') {
+                array_pop($stack);
+            }
+
+            $openers[$index] = $stack === [] ? null : $stack[array_key_last($stack)];
+
+            if ($token === '(' || $token === '[' || $this->opensBrace($token)) {
+                $stack[] = $index;
+            }
+        }
+
+        return $openers;
+    }
+
+    /**
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     * @return array<int, int>
+     */
+    private function tokenLines(array $tokens): array
+    {
+        $lines = [];
+        $line = 1;
+
+        foreach ($tokens as $index => $token) {
+            $lines[$index] = $line;
+            $line += substr_count(is_array($token) ? $token[1] : $token, "\n");
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Reports whether only whitespace precedes a token on its line, looking at earlier tokens only as far as the line break.
+     *
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     */
+    private function startsLine(array $tokens, int $index): bool
+    {
+        for ($previous = $index - 1; $previous >= 0; $previous--) {
+            $text = is_array($tokens[$previous]) ? $tokens[$previous][1] : $tokens[$previous];
+            $newline = strrpos($text, "\n");
+
+            if ($newline !== false) {
+                return trim(substr($text, $newline + 1)) === '';
+            }
+
+            if (trim($text) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @param list<array{0:int,1:string,2:int}|string> $tokens */
+    private function containsNewline(array $tokens, int $start, int $end): bool
+    {
+        for ($index = $start; $index < $end; $index++) {
+            if (str_contains(is_array($tokens[$index]) ? $tokens[$index][1] : $tokens[$index], "\n")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<array{0:int,1:string,2:int}|string> $tokens */
