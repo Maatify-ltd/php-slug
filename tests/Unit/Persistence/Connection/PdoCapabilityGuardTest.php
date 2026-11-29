@@ -91,8 +91,8 @@ final class CapabilityProbeTransactionRollbackFailurePdo extends PDO
     }
 
     /** Returns false to prove the guard converts owned-transaction cleanup failure. */
-    public function rollBack(): bool
+    public function exec(string $statement): int|false
     {
-        return false;
+        return $statement === 'ROLLBACK AND NO CHAIN NO RELEASE' ? false : 0;
     }
 }

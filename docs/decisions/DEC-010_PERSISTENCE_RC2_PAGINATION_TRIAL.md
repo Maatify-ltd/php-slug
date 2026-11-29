@@ -3,12 +3,13 @@
 | Field | Value |
 |---|---|
 | Decision ID | `DEC-010` |
-| Status | `ACTIVE` |
+| Status | `SUPERSEDED` |
 | Scope | `/` |
 | Concern | Shared management pagination dependency and public pagination types |
 | Date | `2026-11-18` |
 | Decision authority | The repository owner directed the Persistence RC update for PR #51. |
 | Supersedes | [DEC-002](DEC-002_SHARED_PAGINATION_PERSISTENCE_TRIAL.md) |
+| Superseded by | [DEC-013](DEC-013_PERSISTENCE_STABLE_PAGINATION.md) |
 
 ## Context
 

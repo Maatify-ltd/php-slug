@@ -6,6 +6,9 @@ unset CDPATH
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 target='1.0.0-rc.3'
+persistence_floor='^1.0'
+persistence_trial='1.0.0-rc.1'
+canonical_install="composer require maatify/php-slug:$target@RC"
 temporary_root="${TMPDIR:-/tmp}"
 if [[ "$temporary_root" != /* ]]; then
     temporary_root="./$temporary_root"
@@ -44,13 +47,13 @@ php -r '
     $fixture = [
         "name" => "maatify/php-slug",
         "description" => "Synthetic release archive fixture for Slug.",
-        "require" => ["maatify/php-persistence" => "1.0.0-rc.1"],
+        "require" => ["maatify/php-persistence" => $argv[2]],
         "archive" => $manifest["archive"],
         "minimum-stability" => "stable",
         "prefer-stable" => true,
     ];
     echo json_encode($fixture, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), PHP_EOL;
-' "$repo_root/composer.json" > "$base/composer.json"
+' "$repo_root/composer.json" "$persistence_floor" > "$base/composer.json"
 cat > "$base/README.md" <<'MARKDOWN'
 # Slug
 
@@ -65,10 +68,8 @@ At qualification, `1.0.0-rc.3` is unpublished.
 
 ## Installation
 
-```bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.1@RC
-```
 MARKDOWN
+printf '%s\n' '```bash' "$canonical_install" '```' >> "$base/README.md"
 cat > "$base/README_AR.md" <<'MARKDOWN'
 # Slug
 
@@ -80,10 +81,8 @@ cat > "$base/README_AR.md" <<'MARKDOWN'
 
 ## التثبيت
 
-~~~bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.1@RC
-~~~
 MARKDOWN
+printf '%s\n' '~~~bash' "$canonical_install" '~~~' >> "$base/README_AR.md"
 cat > "$base/SECURITY.md" <<'MARKDOWN'
 # Security Policy
 
@@ -159,7 +158,14 @@ published_sha="$(git -C "$base" rev-parse HEAD)"
 git -C "$base" archive "$published_sha" | tar -x -C "$published_package"
 git -C "$base" ls-tree -rz "$published_sha" > "$scratch/published-tree"
 php "$repo_root/tools/ci/verify-published-artifact.php" prepare "$target" "$base/composer.json" > "$published_project/composer.json"
-grep -Fq '"maatify/php-persistence":"1.0.0-rc.1@RC"' "$published_project/composer.json"
+grep -Fq "\"require\":{\"maatify/php-slug\":\"$target@RC\"}" "$published_project/composer.json"
+
+# An archived trial manifest still needs its exact Persistence RC allowance.
+for historical_constraint in "$persistence_trial" ">=$persistence_trial <=$persistence_trial"; do
+    printf '{"require":{"maatify/php-persistence":"%s"}}\n' "$historical_constraint" > "$scratch/published-historical.json"
+    php "$repo_root/tools/ci/verify-published-artifact.php" prepare "$target" "$scratch/published-historical.json" \
+        | grep -F "\"require\":{\"maatify/php-slug\":\"$target@RC\",\"maatify/php-persistence\":\"$persistence_trial@RC\"}" >/dev/null
+done
 
 assert_published_fixture() {
     local mode="$1"
@@ -286,8 +292,7 @@ installation_failure='must have exactly one level-2 installation section with on
 readme_target_pattern='~^\*\*Release target:\*\*[^\r\n]+$~m'
 readme_install_pattern='#^(```|~~~)bash[^\S\r\n]*\Rcomposer require maatify/php-slug:[^\r\n]+\R\1[^\S\r\n]*$#m'
 install_line_pattern='~^composer require maatify/php-slug:[^\r\n]+$~m'
-canonical_install="composer require maatify/php-slug:$target@RC maatify/php-persistence:1.0.0-rc.1@RC"
-stale_install='composer require maatify/php-slug:1.0.0-rc.2@RC maatify/php-persistence:1.0.0-rc.1@RC'
+stale_install="composer require maatify/php-slug:1.0.0-rc.2@RC maatify/php-persistence:$persistence_trial@RC"
 install_before="$stale_install"$'\n$0'
 install_after=$'$0\n'"$stale_install"
 
@@ -340,6 +345,8 @@ assert_readme_structure() {
     replace_document_marker "$language-hidden-install-command" "$file" "$readme_install_pattern" "$hide_markup" 1 "$file $installation_failure"
     replace_document_marker "$language-wrong-fence-language" "$file" "$readme_install_pattern" $'```sh\n'"$canonical_install"$'\n```' 1 "$file $installation_failure"
     replace_document_marker "$language-duplicate-install-fence" "$file" "$readme_install_pattern" $'$0\n\n$0' 1 "$file $installation_failure"
+    replace_document_marker "$language-extra-persistence-allowance" "$file" "$install_line_pattern" \
+        "$canonical_install maatify/php-persistence:$persistence_trial@RC" 1 "$file $installation_failure"
     replace_document_marker "$language-stale-install-before" "$file" "$install_line_pattern" "$install_before" 1 "$file $installation_failure"
     replace_document_marker "$language-stale-install-after" "$file" "$install_line_pattern" "$install_after" 1 "$file $installation_failure"
 }
@@ -399,6 +406,31 @@ composer_version_fixture() {
 
 composer_version_fixture explicit-composer-version '"1.0.0-rc.2"'
 composer_version_fixture explicit-target-composer-version "\"$target\""
+
+persistence_constraint_fixture() {
+    local name="$1"
+    local constraint="$2"
+    local status="$3"
+    local expected="$4"
+    local fixture="$scratch/$name"
+
+    new_fixture "$name"
+    php -r '
+        $manifest = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
+        $manifest["require"]["maatify/php-persistence"] = $argv[2];
+        file_put_contents($argv[1], json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL);
+    ' "$fixture/composer.json" "$constraint"
+    commit_fixture "$fixture"
+    assert_gate "$fixture" "$status" "$expected"
+}
+
+persistence_failure='The archived Persistence constraint must declare a Stable Major 1 caret range.'
+persistence_constraint_fixture persistence-stable-patch-floor '^1.2.3' 0 "$pass"
+persistence_constraint_fixture persistence-trial ">=$persistence_trial <=$persistence_trial" 1 "$persistence_failure"
+persistence_constraint_fixture persistence-rc-floor '^1.0.0-rc.1' 1 "$persistence_failure"
+persistence_constraint_fixture persistence-next-major '^2.0' 1 "$persistence_failure"
+persistence_constraint_fixture persistence-cross-major '^1.0 || ^2.0' 1 "$persistence_failure"
+persistence_constraint_fixture persistence-exact-stable '1.0.0' 1 "$persistence_failure"
 
 new_fixture missing-runtime
 printf '%s\n' '/src/Fixture.php export-ignore' >> "$scratch/missing-runtime/.gitattributes"

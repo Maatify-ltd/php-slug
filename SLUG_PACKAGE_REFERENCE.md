@@ -55,13 +55,13 @@ The package has no Host foreign keys, Host table joins, or Host repository depen
 
 ## 3. Supported State and Installation
 
-Once RC.3 is published through Packagist, install the exact versions with:
+Once RC.3 is published through Packagist, install the exact Slug version with:
 
 ```bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-slug:1.0.0-rc.3@RC
 ```
 
-The two explicit `@RC` allowances let the project keep `minimum-stability` set to `stable`. The examples below describe RC.3. For RC.2, see its [tagged Composer manifest](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/composer.json).
+The explicit `@RC` allowance applies to Slug. Keep `minimum-stability` set to `stable` so Composer resolves the compatible Stable Persistence dependency declared by Slug. The examples below describe RC.3. For RC.2, see its [tagged Composer manifest](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/composer.json).
 
 The Runtime provides implemented examples. The current stateless construction path is:
 
@@ -118,7 +118,7 @@ The following requirements are implemented in the repository:
 | Database adapter | PDO MySQL with MySQL-compatible semantics |
 | MySQL | Server `8.0.36` as the CI reproducibility target |
 | MariaDB | Server `12.3.2` for focused PDO and snapshot verification, with the session requirement in [§9](#9-persistence-transactions-and-concurrency) |
-| Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence 1.0.0-rc.2` (temporary RC dependency) |
+| Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence ^1.0` |
 | Evidence tools | `phpstan/phpstan ^2.1`, `phpunit/phpunit ^11.5`, `friendsofphp/php-cs-fixer ^3.94` in `require-dev` |
 
 Newer PHP 8 minors admitted by Composer require minor-specific security and compatibility evidence before they can be listed as supported.
@@ -439,7 +439,7 @@ The persisted path uses direct PDO inside package infrastructure only:
 - MySQL and compatible MariaDB sessions use the same PDO adapter and schema. On MariaDB servers that expose `innodb_snapshot_isolation`, lifecycle writes require `OFF` on the injected PDO before beginning a Host write transaction. Non-locking reads work with either setting. The package leaves session settings under Host control.
 - There is no ORM, external query builder, or SQLite or PostgreSQL fallback.
 - Public query verification uses only connection/schema metadata reads; SELECT-only accounts and Host READ ONLY transactions are supported. It does not prove write privileges or execute DML/transaction probes. Valid persisted lookups, including `resolve()`, require the completed Schema 003 projection. Before the first mutation the package verifies the required column definitions, index keys and foreign-key topology, then verifies transaction/savepoint and write capabilities with rollback-protected probes, including actual rejection of prohibited inserts. Additional columns in package tables must allow inserts that omit them. A compatible default expression can supply an omitted value. Mutation calls require `foreign_key_checks=ON` on the Host PDO session. The package checks the current setting without changing it.
-- Keep `autocommit=ON` when calling persisted operations without an active Host transaction. A session with `autocommit=OFF` requires an active Host transaction before calling Slug. Otherwise the package raises `SlugRuntimeCompatibilityException` before accessing Slug tables. For mutations without an outer transaction, the package owns the transaction. The Host controls commit and rollback of any transaction it opened.
+- Keep `autocommit=ON` when calling persisted operations without an active Host transaction. A session with `autocommit=OFF` requires an active Host transaction before calling Slug. Otherwise the package raises `SlugRuntimeCompatibilityException` before accessing Slug tables. For mutations without an outer transaction, the package owns the transaction. Slug explicitly ends its own MySQL/MariaDB transactions without chaining or releasing the session, including transactions it starts for capability probes. Slug leaves `completion_type` unchanged. The Host controls commit and rollback of any transaction it opened.
 - Schema and write capability checks apply to the database selected on the Host PDO session. Selecting another database invalidates both checks. The next persisted call verifies the selected database, and its first mutation verifies write capabilities before acquiring lifecycle row locks. The Host selects the database between calls.
 - Nested participation uses a savepoint when the capability is supported; otherwise execution fails before mutation with `SlugTransactionParticipationException`.
 - Unique database constraints are the final claim authority. A duplicate is converted semantically only for MySQL `errorInfo[1] === 1062` with known constraint context; other infrastructure throwables are rethrown, retaining `previous` when wrapping.
@@ -450,7 +450,7 @@ Gap-sensitive Registry current reads for lifecycle mutations use an internal Inn
 
 On failure or invariant violation, the operation uses its transaction or savepoint to discard partial mutation, uncommitted History, and uncommitted operations. The original throwable is rethrown unless a documented exception mapping applies.
 
-When the package owns the transaction and an internal callback returns a `PdoTransactionRollback` request, the coordinator returns the carried value only after PDO reports an active transaction and `rollBack() === true`. This confirms rollback of the active transaction seen by PDO. Callbacks and Host collaborators must leave transaction control to its owner, including avoiding statements that implicitly end the transaction. Ending or replacing the transaction inside a callback is outside the supported contract. See [the exception contract](#12-exception-contract) for an unconfirmed rollback.
+When the package owns the transaction and an internal callback returns a `PdoTransactionRollback` request, the coordinator returns the carried value only after PDO reports an active transaction and the server acknowledges the rollback command. This confirms rollback of the active transaction seen by PDO. Callbacks and Host collaborators must leave transaction control to its owner, including avoiding statements that implicitly end the transaction. Ending or replacing the transaction inside a callback is outside the supported contract. See [the exception contract](#12-exception-contract) for an unconfirmed rollback.
 
 ## 10. Management, Resolution, and Pagination
 
@@ -484,6 +484,13 @@ maxPerPage = 100
 | `listAliases`, `inspectRegistry`, `searchScopes`, `searchBindings`, `searchRegistry` | `id ASC` | `id ASC` |
 
 There are no local pagination DTOs, enums, or paginator, and the Host does not interpret these contracts through generic filters or an Admin UI.
+
+### Pagination upgrade
+
+- From published Slug RC.2, replace imports of the legacy `Maatify\Persistence\Pdo\Pagination\PageRequest` and `PageResult` with the request and result types above. Update consumer type hints and implementations of `SlugManagementQueryInterface` to match. The pagination response still uses `data` and `pagination` keys.
+- From a checkout that used `maatify/php-persistence 1.0.0-rc.2`, sort-direction aliases `ASC` and `DESC` still work and their backing values stay uppercase. The case names now use `Asc` and `Desc`. Decode native serialized enum values from Persistence RC.2 before upgrading or rebuild affected caches. When constructing Persistence result DTOs directly, use canonical sort keys without trailing newlines. See the [Persistence 1.0.0 upgrade notes](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0).
+
+If the former checkout trial left a direct `maatify/php-persistence:1.0.0-rc.2@RC` requirement in your application, follow the [Composer upgrade steps](README.md#upgrading-from-the-persistence-rc2-trial). Stage the removal or the Stable replacement of the root requirement before updating Slug and its dependencies together. The revised lock file should resolve Persistence to a Stable 1.x release.
 
 ### 10.1 Operational Read / Reporting
 
@@ -770,7 +777,7 @@ SlugUnsupportedDriverException, SlugPersistenceInvariantException
 
 The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to MySQL `1062` with constraint context. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged.
 
-For an [owned rollback request](#9-persistence-transactions-and-concurrency), if `PDO::inTransaction()` returns `false` before rollback, the coordinator raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the package-owned transaction.` and `previous === null`. This reports an unconfirmed outcome. The state reading establishes neither rollback nor commit and gives the Host no assurance that the connection was cleaned up or can be reused. The package performs no automatic retry. A throwable from the state check propagates unchanged. If `rollBack()` returns `false` or throws a PDO exception, the coordinator reports `Unable to roll back the package transaction.`, retaining the PDO exception as `previous` when present.
+For an [owned rollback request](#9-persistence-transactions-and-concurrency), if `PDO::inTransaction()` returns `false` before rollback, the coordinator raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the package-owned transaction.` and `previous === null`. This reports an unconfirmed outcome. The state reading establishes neither rollback nor commit and gives the Host no assurance that the connection was cleaned up or can be reused. The package performs no automatic retry. A throwable from the state check propagates unchanged. If the rollback command returns `false` or throws a PDO exception, the coordinator reports `Unable to roll back the package transaction.`, retaining the PDO exception as `previous` when present.
 
 Persisted queries, including `resolve()` when it consults persisted state, and lifecycle mutations throw `SlugRuntimeCompatibilityException` during schema verification if the Schema 003 projection table or backfill marker is missing, the partition index is unusable, or the projection slug column uses a collation other than `utf8mb4_bin`. For mutations, this verification precedes the Scope lock.
 

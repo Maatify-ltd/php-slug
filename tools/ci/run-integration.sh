@@ -217,7 +217,9 @@ run_workflow() {
                 tests/System/Resolution/AvailabilityObservationSystemTest.php \
                 tests/System/Resolution/ReadCapabilitySystemTest.php \
                 tests/System/Resolution/PersistedAdmissionSystemTest.php \
-                tests/System/Resolution/PersistenceContractSystemTest.php
+                tests/System/Resolution/PersistenceContractSystemTest.php \
+                tests/System/Transactions/PublicTransactionBoundarySystemTest.php \
+                tests/Integration/Persistence/Transactions/PdoOwnedRollbackConfirmationTest.php
             ;;
         consumer)
             php tests/Consumer/run.php

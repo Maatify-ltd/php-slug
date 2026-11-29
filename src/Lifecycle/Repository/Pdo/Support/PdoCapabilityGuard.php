@@ -453,7 +453,8 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
                 throw new SlugRuntimeCompatibilityException('Capability probe transaction disappeared before rollback.');
             }
             try {
-                if (! $this->pdo->rollBack()) {
+                // A probe must not chain a new transaction or close the Host's PDO session.
+                if ($this->pdo->exec('ROLLBACK AND NO CHAIN NO RELEASE') === false) {
                     throw new SlugRuntimeCompatibilityException('Capability probe rollback failed.');
                 }
             } catch (SlugRuntimeCompatibilityException $exception) {

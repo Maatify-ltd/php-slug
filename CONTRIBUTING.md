@@ -167,7 +167,7 @@ In the [CI workflow](https://github.com/Maatify-ltd/php-slug/blob/main/.github/w
 
 Use each heading once in its file. In the publication section, start one top-level paragraph with the localized `Release target:` or `الإصدار المستهدف:` declaration followed by the exact active target in plain text or inline code. The release-target declaration is reserved for the current artifact.
 
-In the installation section, use one direct Bash fence with one nonblank line containing the canonical exact Composer command for Slug and its Persistence RC dependency. Whitespace is allowed, and the fence is reserved for that command. Put all other code blocks and historical examples outside the two reserved sections. Keep raw HTML blocks outside both reserved sections. HTML comments may remain in either section.
+In the installation section, use one direct Bash fence with one nonblank line containing the canonical Composer command for the exact Slug target, with `@RC` on Slug. Composer resolves the declared Stable Persistence dependency. Whitespace is allowed, and the fence is reserved for that command. Put all other code blocks and historical examples outside the two reserved sections. Keep raw HTML blocks outside both reserved sections. HTML comments may remain in either section.
 
 Clear `RELEASE_ARTIFACT_TARGET` to `''` when no RC is in preparation. The inactive check reads both READMEs and the CHANGELOG from the candidate commit. It requires readable, nonempty metadata and fails if any of the three files signals an active RC, including a quoted release declaration inside a reserved publication section. After publication, update both READMEs to show the published state and record the actual publication date in the CHANGELOG.
 
