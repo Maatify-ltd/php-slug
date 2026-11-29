@@ -26,7 +26,8 @@ if (! is_string($constraint) || $constraint === '') {
     exit(1);
 }
 
-// These are Composer-only probes, including the hypothetical forward PHP 8.6 minor.
+// These are Composer-only probes. PHP 8.6 is a released Stable minor without a
+// canonical floor; 8.7.0 stands for a hypothetical forward minor in the range.
 $expectations = [
     '8.3.99' => false,
     '8.4.0' => false,
@@ -38,6 +39,7 @@ $expectations = [
     '8.5.12' => true,
     '8.5.13' => true,
     '8.6.0' => true,
+    '8.7.0' => true,
     '9.0.0' => false,
 ];
 $passed = true;

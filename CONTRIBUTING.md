@@ -35,7 +35,7 @@ Use a [repository checkout](https://github.com/Maatify-ltd/php-slug) for this se
 - **Docker Engine:** Required for Integration, System, complete-suite, Consumer Harness, and examples-smoke gates.
 - **Docker Compose v2:** Required for the repository-owned Integration lifecycle.
 
-CI verifies PHP 8.4 and 8.5. Composer also admits newer PHP 8 minors within this range. Each newer minor needs its own security and compatibility evidence before it can be listed as supported.
+CI verifies PHP 8.4, 8.5, and 8.6. Composer also admits later PHP 8 minors within this range. Each later minor needs its own security and compatibility evidence before it can be listed as supported.
 
 The PHP runtime remains on the host or CI runner. The canonical disposable database uses
 `mysql:8.0.36`, binds a dynamic port on loopback, and uses the temporary database

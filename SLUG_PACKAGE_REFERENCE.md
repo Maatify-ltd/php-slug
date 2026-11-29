@@ -112,7 +112,7 @@ The following requirements are implemented in the repository:
 | Requirement | Value |
 |---|---|
 | PHP (Composer) | `>=8.4.27 <8.5.0 \|\| >=8.5.12 <9.0.0` |
-| PHP (CI matrix) | PHP 8.4 and 8.5 |
+| PHP (CI matrix) | PHP 8.4, 8.5, and 8.6 |
 | Extensions | `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | Runtime compatibility | `ext-intl` capability and observable-behavior probes; no exact ICU or Unicode-data version pin |
 | Database adapter | PDO MySQL with MySQL-compatible semantics |

@@ -10,7 +10,7 @@ Use `maatify/php-slug` when the package needs slug generation, canonicalization,
 
 ## Requirements
 
-- PHP (Composer): `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. CI verifies PHP 8.4 and 8.5. Composer also admits newer PHP 8 minors within this range. Each newer minor needs its own security and compatibility evidence before it can be listed as supported.
+- PHP (Composer): `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. CI verifies PHP 8.4, 8.5, and 8.6. Composer also admits later PHP 8 minors within this range. Each later minor needs its own security and compatibility evidence before it can be listed as supported.
 - `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, and `ext-pdo_mysql`.
 - Built-in profiles require the normalization and transliteration capabilities of `ext-intl`; those capabilities are verified at runtime. No exact ICU or Unicode version is required.
 - The stateless path requires only the production Composer autoload.

@@ -49,7 +49,7 @@
 | Extensions | ext-filter, ext-intl, ext-mbstring, ext-pdo, ext-pdo_mysql |
 | الحزم المباشرة | maatify/exceptions ^1.0, maatify/shared-common ^1.0, `maatify/php-persistence ^1.0` |
 
-تتحقق CI من PHP 8.4 و8.5. يسمح Composer أيضًا بفروع PHP 8 الأحدث ضمن هذا النطاق. يلزم دليل مستقل على الأمان والتوافق لكل فرع أحدث قبل إعلان دعمه.
+تتحقق CI من PHP 8.4 و8.5 و8.6. يسمح Composer أيضًا بفروع PHP 8 اللاحقة ضمن هذا النطاق. يلزم دليل مستقل على الأمان والتوافق لكل فرع لاحق قبل إعلان دعمه.
 
 تحتاج الـProfiles المدمجة إلى capabilities الخاصة بالـnormalization والـtransliteration التي يوفرها `ext-intl`، وتتحقق الحزمة منها أثناء التشغيل. لا يحتاج المستهلك إلى إصدار محدد من ICU أو Unicode.
 
