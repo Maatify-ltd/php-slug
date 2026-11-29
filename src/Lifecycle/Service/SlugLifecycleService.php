@@ -115,7 +115,7 @@ final class SlugLifecycleService
         $profile = $this->profiles->get($command->binding->scopeProfile->expectedProfileKey);
         $slug = $profile->canonicalizeClaim($command->slugCandidate)->slug;
         $fingerprint = $this->fingerprint(
-            OperationTypeEnum::ASSIGN_EXACT,
+            OperationTypeEnum::AssignExact,
             $command->binding,
             ['mode' => 'EXACT', 'value' => $slug->value],
             null,
@@ -135,7 +135,7 @@ final class SlugLifecycleService
                 throw new SlugPersistenceInvariantException('Existing Binding cannot be read before assignment.');
             }
             $reservation = $this->reserve(
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 'mutation',
                 $fingerprint,
                 [$record->id],
@@ -156,7 +156,7 @@ final class SlugLifecycleService
             if ($this->reservations->isReserved($lockedScope->scope, $slug)) {
                 throw new SlugReservedException('The requested slug is reserved.');
             }
-            $claim = $this->registry->insertClaim($lockedScope->id, $record->id, $slug, RegistryRoleEnum::CURRENT_CANONICAL);
+            $claim = $this->registry->insertClaim($lockedScope->id, $record->id, $slug, RegistryRoleEnum::CurrentCanonical);
             if ($claim === null) {
                 throw new SlugAlreadyClaimedException('The requested slug was claimed by another Binding during assignment.');
             }
@@ -164,11 +164,11 @@ final class SlugLifecycleService
                 $record->id,
                 $before?->state->historySequence ?? 0,
                 [$this->claimEvent(
-                    HistoryEventTypeEnum::ASSIGNED,
+                    HistoryEventTypeEnum::Assigned,
                     $command->binding,
                     $slug,
                     null,
-                    RegistryRoleEnum::CURRENT_CANONICAL,
+                    RegistryRoleEnum::CurrentCanonical,
                     null,
                     null,
                     null,
@@ -176,18 +176,18 @@ final class SlugLifecycleService
                     $command->audit,
                 )],
             );
-            $this->registry->mutateBinding($record->id, $record->revision, BindingStatusEnum::ACTIVE, $claim->id, ($before?->state->historySequence ?? 0) + 1);
+            $this->registry->mutateBinding($record->id, $record->revision, BindingStatusEnum::Active, $claim->id, ($before?->state->historySequence ?? 0) + 1);
             $after = $this->requiredBinding($command->binding, true);
 
             return $this->finishMutation(
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 $reservation,
                 $before,
                 $after,
                 $this->claimsDto($record->id, true),
                 null,
                 $slug,
-                ChangeTypeEnum::ASSIGNED,
+                ChangeTypeEnum::Assigned,
                 $events,
             );
         });
@@ -227,15 +227,15 @@ final class SlugLifecycleService
             foreach ($candidateList as $candidate) {
                 $same = $this->claimInRecords($claims, $candidate, $lockedClaimIds);
                 if ($same !== null) {
-                    if ($same->role === RegistryRoleEnum::CURRENT_CANONICAL) {
+                    if ($same->role === RegistryRoleEnum::CurrentCanonical) {
                         $selectedClaim = $same;
                         $selectedSlug = $same->toDto($this->profiles)->slug;
                         $action = 'noop';
                         break;
                     }
-                    if ($same->role === RegistryRoleEnum::HISTORICAL_CANONICAL) {
+                    if ($same->role === RegistryRoleEnum::HistoricalCanonical) {
                         if (! $currentDemoted) {
-                            $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HISTORICAL_CANONICAL);
+                            $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HistoricalCanonical);
                             $currentDemoted = true;
                         }
                         $selectedClaim = $same;
@@ -258,10 +258,10 @@ final class SlugLifecycleService
                     continue;
                 }
                 if (! $currentDemoted) {
-                    $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HISTORICAL_CANONICAL);
+                    $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HistoricalCanonical);
                     $currentDemoted = true;
                 }
-                $selectedClaim = $this->registry->insertClaim($scopeId, $binding->id, $candidate, RegistryRoleEnum::CURRENT_CANONICAL);
+                $selectedClaim = $this->registry->insertClaim($scopeId, $binding->id, $candidate, RegistryRoleEnum::CurrentCanonical);
                 if ($selectedClaim === null) {
                     if (! $generated) {
                         throw new SlugAlreadyClaimedException('The requested slug was claimed by another Binding during change.');
@@ -276,14 +276,14 @@ final class SlugLifecycleService
             }
             if ($action === 'noop') {
                 $after = $this->requiredBinding($identity, true);
-                return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $currentDto->slug, $currentDto->slug, ChangeTypeEnum::CHANGED, []);
+                return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $currentDto->slug, $currentDto->slug, ChangeTypeEnum::Changed, []);
             }
-            $eventType = $action === 'restore' ? HistoryEventTypeEnum::RESTORED : HistoryEventTypeEnum::CHANGED;
+            $eventType = $action === 'restore' ? HistoryEventTypeEnum::Restored : HistoryEventTypeEnum::Changed;
             if ($action === 'restore') {
                 if ($selectedClaim === null) {
                     throw new SlugPersistenceInvariantException('Historical change target disappeared before mutation.');
                 }
-                $this->registry->updateClaimRole($selectedClaim->id, RegistryRoleEnum::CURRENT_CANONICAL);
+                $this->registry->updateClaimRole($selectedClaim->id, RegistryRoleEnum::CurrentCanonical);
                 $selectedDto = $selectedClaim->toDto($this->profiles);
             } else {
                 if ($selectedClaim === null) {
@@ -291,10 +291,10 @@ final class SlugLifecycleService
                 }
                 $selectedDto = $selectedClaim->toDto($this->profiles);
             }
-            $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$this->claimEvent($eventType, $identity, $selectedDto->slug, $currentDto->slug, RegistryRoleEnum::CURRENT_CANONICAL, RegistryRoleEnum::CURRENT_CANONICAL, null, null, $reservation, $audit)]);
+            $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$this->claimEvent($eventType, $identity, $selectedDto->slug, $currentDto->slug, RegistryRoleEnum::CurrentCanonical, RegistryRoleEnum::CurrentCanonical, null, null, $reservation, $audit)]);
             $this->registry->mutateBinding($binding->id, $binding->state->revision, $binding->state->status, $selectedClaim->id, $binding->state->historySequence + 1);
             $after = $this->requiredBinding($identity, true);
-            return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $currentDto->slug, $selectedDto->slug, $eventType === HistoryEventTypeEnum::RESTORED ? ChangeTypeEnum::RESTORED : ChangeTypeEnum::CHANGED, $events);
+            return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $currentDto->slug, $selectedDto->slug, $eventType === HistoryEventTypeEnum::Restored ? ChangeTypeEnum::Restored : ChangeTypeEnum::Changed, $events);
         });
     }
 
@@ -360,13 +360,13 @@ final class SlugLifecycleService
             }
             if ($mode === 'add') {
                 if ($target !== null) {
-                    if ($target->role === RegistryRoleEnum::ACTIVE_ALIAS) {
+                    if ($target->role === RegistryRoleEnum::ActiveAlias) {
                         $after = $this->requiredBinding($identity, true);
-                        return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $after->state->currentSlug, $after->state->currentSlug, ChangeTypeEnum::ALIAS_ADDED, []);
+                        return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $after->state->currentSlug, $after->state->currentSlug, ChangeTypeEnum::AliasAdded, []);
                     }
-                    if ($target->role === RegistryRoleEnum::HISTORICAL_CANONICAL) {
-                        $this->registry->updateClaimRole($target->id, RegistryRoleEnum::ACTIVE_ALIAS);
-                        $event = $this->claimEvent(HistoryEventTypeEnum::ALIAS_ADDED, $identity, $slug, $slug, RegistryRoleEnum::ACTIVE_ALIAS, RegistryRoleEnum::HISTORICAL_CANONICAL, null, null, $reservation, $audit);
+                    if ($target->role === RegistryRoleEnum::HistoricalCanonical) {
+                        $this->registry->updateClaimRole($target->id, RegistryRoleEnum::ActiveAlias);
+                        $event = $this->claimEvent(HistoryEventTypeEnum::AliasAdded, $identity, $slug, $slug, RegistryRoleEnum::ActiveAlias, RegistryRoleEnum::HistoricalCanonical, null, null, $reservation, $audit);
                     } else {
                         throw new SlugAliasOperationNotPermittedException('The requested role cannot be added as an alias.');
                     }
@@ -377,16 +377,16 @@ final class SlugLifecycleService
                     if ($this->reservations->isReserved($identity->scopeProfile->scope, $slug)) {
                         throw new SlugReservedException('The requested slug is reserved.');
                     }
-                    $target = $this->registry->insertClaim($scopeId, $binding->id, $slug, RegistryRoleEnum::ACTIVE_ALIAS);
+                    $target = $this->registry->insertClaim($scopeId, $binding->id, $slug, RegistryRoleEnum::ActiveAlias);
                     if ($target === null) {
                         throw new SlugAlreadyClaimedException('The requested alias was claimed by another Binding.');
                     }
-                    $event = $this->claimEvent(HistoryEventTypeEnum::ALIAS_ADDED, $identity, $slug, null, RegistryRoleEnum::ACTIVE_ALIAS, null, null, null, $reservation, $audit);
+                    $event = $this->claimEvent(HistoryEventTypeEnum::AliasAdded, $identity, $slug, null, RegistryRoleEnum::ActiveAlias, null, null, null, $reservation, $audit);
                 }
                 $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$event]);
                 $this->registry->mutateBinding($binding->id, $binding->state->revision, $binding->state->status, $binding->currentClaim?->id, $binding->state->historySequence + 1);
                 $after = $this->requiredBinding($identity, true);
-                return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), null, $after->state->currentSlug, ChangeTypeEnum::ALIAS_ADDED, $events);
+                return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), null, $after->state->currentSlug, ChangeTypeEnum::AliasAdded, $events);
             }
             if ($target === null) {
                 if (isset($lockedClaimIds[$slug->value])) {
@@ -396,29 +396,29 @@ final class SlugLifecycleService
             }
             $oldRole = $target->role;
             $newRole = match ($mode) {
-                'retire' => RegistryRoleEnum::RETIRED_ALIAS,
-                'reactivate' => RegistryRoleEnum::ACTIVE_ALIAS,
-                'promote' => RegistryRoleEnum::CURRENT_CANONICAL,
+                'retire' => RegistryRoleEnum::RetiredAlias,
+                'reactivate' => RegistryRoleEnum::ActiveAlias,
+                'promote' => RegistryRoleEnum::CurrentCanonical,
                 default => throw new SlugPersistenceInvariantException('Unknown alias mutation mode.'),
             };
             $valid = $mode === 'retire'
-                ? $oldRole === RegistryRoleEnum::ACTIVE_ALIAS
-                : ($mode === 'reactivate' ? $oldRole === RegistryRoleEnum::RETIRED_ALIAS : $oldRole === RegistryRoleEnum::ACTIVE_ALIAS);
+                ? $oldRole === RegistryRoleEnum::ActiveAlias
+                : ($mode === 'reactivate' ? $oldRole === RegistryRoleEnum::RetiredAlias : $oldRole === RegistryRoleEnum::ActiveAlias);
             if (! $valid) {
                 throw new SlugAliasOperationNotPermittedException('The requested alias role transition is not permitted.');
             }
             $oldCurrent = $mode === 'promote' ? $this->currentClaim($claims) : null;
             if ($oldCurrent !== null) {
-                $this->registry->updateClaimRole($oldCurrent->id, RegistryRoleEnum::HISTORICAL_CANONICAL);
+                $this->registry->updateClaimRole($oldCurrent->id, RegistryRoleEnum::HistoricalCanonical);
             }
             $this->registry->updateClaimRole($target->id, $newRole);
-            $eventType = $mode === 'retire' ? HistoryEventTypeEnum::ALIAS_RETIRED : ($mode === 'reactivate' ? HistoryEventTypeEnum::ALIAS_REACTIVATED : HistoryEventTypeEnum::ALIAS_PROMOTED);
+            $eventType = $mode === 'retire' ? HistoryEventTypeEnum::AliasRetired : ($mode === 'reactivate' ? HistoryEventTypeEnum::AliasReactivated : HistoryEventTypeEnum::AliasPromoted);
             $oldCurrentSlug = $oldCurrent === null ? null : $oldCurrent->toDto($this->profiles)->slug;
-            $event = $this->claimEvent($eventType, $identity, $slug, $mode === 'promote' ? $oldCurrentSlug : $slug, $newRole, $oldCurrent === null ? $oldRole : RegistryRoleEnum::CURRENT_CANONICAL, null, null, $reservation, $audit);
+            $event = $this->claimEvent($eventType, $identity, $slug, $mode === 'promote' ? $oldCurrentSlug : $slug, $newRole, $oldCurrent === null ? $oldRole : RegistryRoleEnum::CurrentCanonical, null, null, $reservation, $audit);
             $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$event]);
             $this->registry->mutateBinding($binding->id, $binding->state->revision, $binding->state->status, $mode === 'promote' ? $target->id : $binding->currentClaim?->id, $binding->state->historySequence + 1);
             $after = $this->requiredBinding($identity, true);
-            return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $oldCurrentSlug, $after->state->currentSlug, $mode === 'retire' ? ChangeTypeEnum::ALIAS_RETIRED : ($mode === 'reactivate' ? ChangeTypeEnum::ALIAS_REACTIVATED : ChangeTypeEnum::ALIAS_PROMOTED), $events);
+            return $this->finishMutation($operation, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $oldCurrentSlug, $after->state->currentSlug, $mode === 'retire' ? ChangeTypeEnum::AliasRetired : ($mode === 'reactivate' ? ChangeTypeEnum::AliasReactivated : ChangeTypeEnum::AliasPromoted), $events);
         });
     }
 
@@ -433,7 +433,7 @@ final class SlugLifecycleService
         $profile = $this->profiles->get($command->binding->scopeProfile->expectedProfileKey);
         $candidates = $this->candidates->fromSource($profile, $command->sourceText);
         $fingerprint = $this->fingerprint(
-            OperationTypeEnum::ASSIGN_GENERATED,
+            OperationTypeEnum::AssignGenerated,
             $command->binding,
             ['mode' => 'GENERATED', 'value' => $command->sourceText],
             null,
@@ -450,7 +450,7 @@ final class SlugLifecycleService
             $record = $this->registry->lockOrCreateBinding($lockedScope, $command->binding->entity);
             $before = $record->createdInCurrentTransaction ? null : $this->binding($command->binding, true);
             $reservation = $this->reserve(
-                OperationTypeEnum::ASSIGN_GENERATED,
+                OperationTypeEnum::AssignGenerated,
                 'mutation',
                 $fingerprint,
                 [$record->id],
@@ -477,7 +477,7 @@ final class SlugLifecycleService
                 if ($this->reservations->isReserved($lockedScope->scope, $candidate)) {
                     continue;
                 }
-                $claim = $this->registry->insertClaim($lockedScope->id, $record->id, $candidate, RegistryRoleEnum::CURRENT_CANONICAL);
+                $claim = $this->registry->insertClaim($lockedScope->id, $record->id, $candidate, RegistryRoleEnum::CurrentCanonical);
                 if ($claim === null) {
                     continue;
                 }
@@ -490,11 +490,11 @@ final class SlugLifecycleService
                 $record->id,
                 $before?->state->historySequence ?? 0,
                 [$this->claimEvent(
-                    HistoryEventTypeEnum::ASSIGNED,
+                    HistoryEventTypeEnum::Assigned,
                     $command->binding,
                     $claim->toDto($this->profiles)->slug,
                     null,
-                    RegistryRoleEnum::CURRENT_CANONICAL,
+                    RegistryRoleEnum::CurrentCanonical,
                     null,
                     null,
                     null,
@@ -502,18 +502,18 @@ final class SlugLifecycleService
                     $command->audit,
                 )],
             );
-            $this->registry->mutateBinding($record->id, $record->revision, BindingStatusEnum::ACTIVE, $claim->id, ($before?->state->historySequence ?? 0) + 1);
+            $this->registry->mutateBinding($record->id, $record->revision, BindingStatusEnum::Active, $claim->id, ($before?->state->historySequence ?? 0) + 1);
             $after = $this->requiredBinding($command->binding, true);
 
             return $this->finishMutation(
-                OperationTypeEnum::ASSIGN_GENERATED,
+                OperationTypeEnum::AssignGenerated,
                 $reservation,
                 $before,
                 $after,
                 $this->claimsDto($record->id, true),
                 null,
                 $claim->toDto($this->profiles)->slug,
-                ChangeTypeEnum::ASSIGNED,
+                ChangeTypeEnum::Assigned,
                 $events,
             );
         });
@@ -525,7 +525,7 @@ final class SlugLifecycleService
      */
     public function changeExact(ChangeExactCommand $command): SlugMutationResultDTO
     {
-        return $this->change($command->binding, $command->slugCandidate, false, $command->expectedRevision, $command->audit, OperationTypeEnum::CHANGE_EXACT);
+        return $this->change($command->binding, $command->slugCandidate, false, $command->expectedRevision, $command->audit, OperationTypeEnum::ChangeExact);
     }
 
     /**
@@ -534,7 +534,7 @@ final class SlugLifecycleService
      */
     public function changeGenerated(ChangeGeneratedCommand $command): SlugMutationResultDTO
     {
-        return $this->change($command->binding, $command->sourceText, true, $command->expectedRevision, $command->audit, OperationTypeEnum::CHANGE_GENERATED);
+        return $this->change($command->binding, $command->sourceText, true, $command->expectedRevision, $command->audit, OperationTypeEnum::ChangeGenerated);
     }
 
     /** Restores an owned historical canonical claim as current, demoting the former current atomically. */
@@ -542,43 +542,43 @@ final class SlugLifecycleService
     {
         $profile = $this->profiles->get($command->binding->scopeProfile->expectedProfileKey);
         $slug = $profile->canonicalizeClaim($command->slugCandidate)->slug;
-        $fingerprint = $this->fingerprint(OperationTypeEnum::RESTORE_HISTORICAL, $command->binding, ['mode' => 'EXACT', 'value' => $slug->value], null, $command->expectedRevision, null, null);
+        $fingerprint = $this->fingerprint(OperationTypeEnum::RestoreHistorical, $command->binding, ['mode' => 'EXACT', 'value' => $slug->value], null, $command->expectedRevision, null, null);
 
         $this->capabilities->assertInstalledSchemaSupported();
 
         return $this->transactions->run(function () use ($command, $slug, $fingerprint): SlugMutationResultDTO {
             [$binding, $claims, $lockedClaimIds] = $this->lockCandidateBearingBinding($command->binding, [$slug]);
-            $reservation = $this->reserve(OperationTypeEnum::RESTORE_HISTORICAL, 'mutation', $fingerprint, [$binding->id], $command->audit);
+            $reservation = $this->reserve(OperationTypeEnum::RestoreHistorical, 'mutation', $fingerprint, [$binding->id], $command->audit);
             if ($reservation !== null && ! $reservation->created) {
                 return $this->replayMutation($reservation);
             }
             $this->assertRevision($binding, $command->expectedRevision);
             $this->assertCurrentBearingBinding($binding);
             $target = $this->claimInRecords($claims, $slug, $lockedClaimIds);
-            if ($target === null || $target->role !== RegistryRoleEnum::HISTORICAL_CANONICAL) {
+            if ($target === null || $target->role !== RegistryRoleEnum::HistoricalCanonical) {
                 throw new SlugHistoricalRestoreNotPermittedException('Only a historical canonical claim can be restored.');
             }
             $slug = $target->toDto($this->profiles)->slug;
             $current = $this->currentClaim($claims);
-            $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HISTORICAL_CANONICAL);
-            $this->registry->updateClaimRole($target->id, RegistryRoleEnum::CURRENT_CANONICAL);
-            $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$this->claimEvent(HistoryEventTypeEnum::RESTORED, $command->binding, $slug, $current->toDto($this->profiles)->slug, RegistryRoleEnum::CURRENT_CANONICAL, RegistryRoleEnum::CURRENT_CANONICAL, null, null, $reservation, $command->audit)]);
+            $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HistoricalCanonical);
+            $this->registry->updateClaimRole($target->id, RegistryRoleEnum::CurrentCanonical);
+            $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$this->claimEvent(HistoryEventTypeEnum::Restored, $command->binding, $slug, $current->toDto($this->profiles)->slug, RegistryRoleEnum::CurrentCanonical, RegistryRoleEnum::CurrentCanonical, null, null, $reservation, $command->audit)]);
             $this->registry->mutateBinding($binding->id, $binding->state->revision, $binding->state->status, $target->id, $binding->state->historySequence + 1);
             $after = $this->requiredBinding($command->binding, true);
-            return $this->finishMutation(OperationTypeEnum::RESTORE_HISTORICAL, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $current->toDto($this->profiles)->slug, $slug, ChangeTypeEnum::RESTORED, $events);
+            return $this->finishMutation(OperationTypeEnum::RestoreHistorical, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $current->toDto($this->profiles)->slug, $slug, ChangeTypeEnum::Restored, $events);
         });
     }
 
     /** Changes ACTIVE to INACTIVE while retaining claims and history under CAS and replay rules. */
     public function deactivate(DeactivateBindingCommand $command): SlugMutationResultDTO
     {
-        return $this->statusMutation($command->binding, $command->expectedRevision, $command->audit, OperationTypeEnum::DEACTIVATE, BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE, HistoryEventTypeEnum::DEACTIVATED, ChangeTypeEnum::DEACTIVATED);
+        return $this->statusMutation($command->binding, $command->expectedRevision, $command->audit, OperationTypeEnum::Deactivate, BindingStatusEnum::Active, BindingStatusEnum::Inactive, HistoryEventTypeEnum::Deactivated, ChangeTypeEnum::Deactivated);
     }
 
     /** Changes INACTIVE to ACTIVE without replacing the current claim under CAS and replay rules. */
     public function reactivate(ReactivateBindingCommand $command): SlugMutationResultDTO
     {
-        return $this->statusMutation($command->binding, $command->expectedRevision, $command->audit, OperationTypeEnum::REACTIVATE, BindingStatusEnum::INACTIVE, BindingStatusEnum::ACTIVE, HistoryEventTypeEnum::REACTIVATED, ChangeTypeEnum::REACTIVATED);
+        return $this->statusMutation($command->binding, $command->expectedRevision, $command->audit, OperationTypeEnum::Reactivate, BindingStatusEnum::Inactive, BindingStatusEnum::Active, HistoryEventTypeEnum::Reactivated, ChangeTypeEnum::Reactivated);
     }
 
     /**
@@ -589,7 +589,7 @@ final class SlugLifecycleService
      */
     public function addAlias(AddAliasCommand $command): SlugMutationResultDTO
     {
-        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::ADD_ALIAS, 'add');
+        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::AddAlias, 'add');
     }
 
     /**
@@ -599,7 +599,7 @@ final class SlugLifecycleService
      */
     public function retireAlias(RetireAliasCommand $command): SlugMutationResultDTO
     {
-        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::RETIRE_ALIAS, 'retire');
+        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::RetireAlias, 'retire');
     }
 
     /**
@@ -609,7 +609,7 @@ final class SlugLifecycleService
      */
     public function reactivateAlias(ReactivateAliasCommand $command): SlugMutationResultDTO
     {
-        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::REACTIVATE_ALIAS, 'reactivate');
+        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::ReactivateAlias, 'reactivate');
     }
 
     /**
@@ -619,7 +619,7 @@ final class SlugLifecycleService
      */
     public function promoteAliasToCurrent(PromoteAliasToCurrentCommand $command): SlugMutationResultDTO
     {
-        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::PROMOTE_ALIAS, 'promote');
+        return $this->aliasMutation($command->binding, $command->slugCandidate, $command->expectedRevision, $command->audit, OperationTypeEnum::PromoteAlias, 'promote');
     }
 
     /** Deletes one non-current claim after CAS while retaining its lifecycle event. */
@@ -627,13 +627,13 @@ final class SlugLifecycleService
     {
         $profile = $this->profiles->get($command->binding->scopeProfile->expectedProfileKey);
         $slug = $profile->canonicalizeClaim($command->slugCandidate)->slug;
-        $fingerprint = $this->fingerprint(OperationTypeEnum::RELEASE_CLAIM, $command->binding, ['mode' => 'EXACT', 'value' => $slug->value], null, $command->expectedRevision, null, null);
+        $fingerprint = $this->fingerprint(OperationTypeEnum::ReleaseClaim, $command->binding, ['mode' => 'EXACT', 'value' => $slug->value], null, $command->expectedRevision, null, null);
 
         $this->capabilities->assertInstalledSchemaSupported();
 
         return $this->transactions->run(function () use ($command, $slug, $fingerprint): SlugMutationResultDTO {
             [$binding, $claims, $lockedClaimIds] = $this->lockCandidateBearingBinding($command->binding, [$slug]);
-            $reservation = $this->reserve(OperationTypeEnum::RELEASE_CLAIM, 'mutation', $fingerprint, [$binding->id], $command->audit);
+            $reservation = $this->reserve(OperationTypeEnum::ReleaseClaim, 'mutation', $fingerprint, [$binding->id], $command->audit);
             if ($reservation !== null && ! $reservation->created) {
                 return $this->replayMutation($reservation);
             }
@@ -642,47 +642,47 @@ final class SlugLifecycleService
             if ($claim === null) {
                 throw new SlugNotFoundException('The requested Binding claim was not found.');
             }
-            if ($claim->role === RegistryRoleEnum::CURRENT_CANONICAL) {
+            if ($claim->role === RegistryRoleEnum::CurrentCanonical) {
                 throw new SlugCurrentClaimReleaseException('The current claim cannot be released directly.');
             }
             $slug = $claim->toDto($this->profiles)->slug;
-            $event = $this->claimEvent(HistoryEventTypeEnum::OWNERSHIP_RELEASED, $command->binding, $slug, null, $claim->role, null, null, null, $reservation, $command->audit);
+            $event = $this->claimEvent(HistoryEventTypeEnum::OwnershipReleased, $command->binding, $slug, null, $claim->role, null, null, null, $reservation, $command->audit);
             $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$event]);
             $this->registry->deleteClaim($claim->id);
             $this->registry->mutateBinding($binding->id, $binding->state->revision, $binding->state->status, $binding->currentClaim?->id, $binding->state->historySequence + 1);
             $after = $this->requiredBinding($command->binding, true);
-            return $this->finishMutation(OperationTypeEnum::RELEASE_CLAIM, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $slug, $after->state->currentSlug, ChangeTypeEnum::RELEASED, $events);
+            return $this->finishMutation(OperationTypeEnum::ReleaseClaim, $reservation, $binding, $after, $this->claimsDto($binding->id, true), $slug, $after->state->currentSlug, ChangeTypeEnum::Released, $events);
         });
     }
 
     /** Moves an ACTIVE or INACTIVE binding to RELEASED and deletes all live claims atomically. */
     public function releaseAllOwnership(ReleaseAllOwnershipCommand $command): SlugMutationResultDTO
     {
-        $fingerprint = $this->fingerprint(OperationTypeEnum::RELEASE_ALL, $command->binding, null, null, $command->expectedRevision, null, null);
+        $fingerprint = $this->fingerprint(OperationTypeEnum::ReleaseAll, $command->binding, null, null, $command->expectedRevision, null, null);
 
         $this->capabilities->assertInstalledSchemaSupported();
 
         return $this->transactions->run(function () use ($command, $fingerprint): SlugMutationResultDTO {
             [$binding, $claims] = $this->lockExistingBinding($command->binding);
-            $reservation = $this->reserve(OperationTypeEnum::RELEASE_ALL, 'mutation', $fingerprint, [$binding->id], $command->audit);
+            $reservation = $this->reserve(OperationTypeEnum::ReleaseAll, 'mutation', $fingerprint, [$binding->id], $command->audit);
             if ($reservation !== null && ! $reservation->created) {
                 return $this->replayMutation($reservation);
             }
             $this->assertRevision($binding, $command->expectedRevision);
-            if (! in_array($binding->state->status, [BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE], true)) {
+            if (! in_array($binding->state->status, [BindingStatusEnum::Active, BindingStatusEnum::Inactive], true)) {
                 throw new SlugAssignmentNotPermittedException('Release-all requires an ACTIVE or INACTIVE Binding.');
             }
-            $drafts = [$this->markerEvent(HistoryEventTypeEnum::OWNERSHIP_RELEASED_ALL, $command->binding, $reservation, $command->audit)];
+            $drafts = [$this->markerEvent(HistoryEventTypeEnum::OwnershipReleasedAll, $command->binding, $reservation, $command->audit)];
             foreach ($claims as $claim) {
-                $drafts[] = $this->claimEvent(HistoryEventTypeEnum::OWNERSHIP_RELEASED, $command->binding, $claim->toDto($this->profiles)->slug, null, $claim->role, null, null, null, $reservation, $command->audit);
+                $drafts[] = $this->claimEvent(HistoryEventTypeEnum::OwnershipReleased, $command->binding, $claim->toDto($this->profiles)->slug, null, $claim->role, null, null, null, $reservation, $command->audit);
             }
             $events = $this->appendEvents($binding->id, $binding->state->historySequence, $drafts);
             foreach ($claims as $claim) {
                 $this->registry->deleteClaim($claim->id);
             }
-            $this->registry->mutateBinding($binding->id, $binding->state->revision, BindingStatusEnum::RELEASED, null, $binding->state->historySequence + count($drafts));
+            $this->registry->mutateBinding($binding->id, $binding->state->revision, BindingStatusEnum::Released, null, $binding->state->historySequence + count($drafts));
             $after = $this->requiredBinding($command->binding, true);
-            return $this->finishMutation(OperationTypeEnum::RELEASE_ALL, $reservation, $binding, $after, [], $binding->state->currentSlug, null, ChangeTypeEnum::RELEASED_ALL, $events);
+            return $this->finishMutation(OperationTypeEnum::ReleaseAll, $reservation, $binding, $after, [], $binding->state->currentSlug, null, ChangeTypeEnum::ReleasedAll, $events);
         });
     }
 
@@ -692,7 +692,7 @@ final class SlugLifecycleService
         $this->capabilities->assertInstalledSchemaSupported();
         $this->transactions->run(function () use ($command): void {
             $binding = $this->binding($command->binding, true);
-            if ($binding === null || $binding->state->status !== BindingStatusEnum::RELEASED || $binding->currentClaim !== null) {
+            if ($binding === null || $binding->state->status !== BindingStatusEnum::Released || $binding->currentClaim !== null) {
                 throw new SlugPurgeNotPermittedException('Only a RELEASED Binding with zero live claims can be purged.');
             }
             if ($binding->state->revision !== $command->expectedRevision) {
@@ -723,7 +723,7 @@ final class SlugLifecycleService
                 : $command->sourceReplacementIntent->value,
         ];
         $fingerprint = $this->fingerprint(
-            OperationTypeEnum::ATOMIC_TRANSFER,
+            OperationTypeEnum::AtomicTransfer,
             $command->source,
             ['mode' => 'EXACT', 'value' => $transferredSlug->value],
             $replacementPayload,
@@ -742,7 +742,7 @@ final class SlugLifecycleService
                 $replacementCandidates,
             );
             $reservation = $this->reserve(
-                OperationTypeEnum::ATOMIC_TRANSFER,
+                OperationTypeEnum::AtomicTransfer,
                 'transfer',
                 $fingerprint,
                 [$source->id, $target->id],
@@ -754,7 +754,7 @@ final class SlugLifecycleService
             }
             $this->assertRevision($source, $command->sourceExpectedRevision);
             $this->assertRevision($target, $command->targetExpectedRevision);
-            if (! in_array($source->state->status, [BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE], true)) {
+            if (! in_array($source->state->status, [BindingStatusEnum::Active, BindingStatusEnum::Inactive], true)) {
                 throw new SlugAssignmentNotPermittedException('Transfer source must be ACTIVE or INACTIVE.');
             }
             $moved = $this->claimInRecords($sourceClaims, $transferredSlug, $lockedClaimIds);
@@ -767,8 +767,8 @@ final class SlugLifecycleService
                 throw new SlugAlreadyClaimedException('The transferred slug is already claimed in the target Scope.');
             }
             $transferredSlug = $moved->toDto($this->profiles)->slug;
-            if ($originalRole === RegistryRoleEnum::CURRENT_CANONICAL) {
-                if ($target->state->status !== BindingStatusEnum::RELEASED) {
+            if ($originalRole === RegistryRoleEnum::CurrentCanonical) {
+                if ($target->state->status !== BindingStatusEnum::Released) {
                     throw new SlugAssignmentNotPermittedException('Current transfer requires a RELEASED target Binding.');
                 }
                 if ($command->sourceReplacementIntent === null) {
@@ -778,7 +778,7 @@ final class SlugLifecycleService
                 if ($command->sourceReplacementIntent !== null) {
                     throw new SlugInvalidArgumentException('Non-current transfer cannot carry a source replacement intent.');
                 }
-                if (! in_array($target->state->status, [BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE], true)) {
+                if (! in_array($target->state->status, [BindingStatusEnum::Active, BindingStatusEnum::Inactive], true)) {
                     throw new SlugAssignmentNotPermittedException('Non-current transfer requires an ACTIVE or INACTIVE target Binding.');
                 }
             }
@@ -788,9 +788,9 @@ final class SlugLifecycleService
 
             $replacement = null;
             $replacementEvent = null;
-            if ($originalRole === RegistryRoleEnum::CURRENT_CANONICAL) {
+            if ($originalRole === RegistryRoleEnum::CurrentCanonical) {
                 $current = $this->currentClaim($sourceClaims);
-                $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HISTORICAL_CANONICAL);
+                $this->registry->updateClaimRole($current->id, RegistryRoleEnum::HistoricalCanonical);
                 [$replacement, $replacementEvent] = $this->prepareTransferReplacement(
                     $command,
                     $source,
@@ -804,7 +804,7 @@ final class SlugLifecycleService
                     if ($replacement['claim'] === null) {
                         throw new SlugPersistenceInvariantException('Historical replacement claim disappeared before transfer.');
                     }
-                    $replacement['claim'] = $this->registry->updateClaimRole($replacement['claim']->id, RegistryRoleEnum::CURRENT_CANONICAL);
+                    $replacement['claim'] = $this->registry->updateClaimRole($replacement['claim']->id, RegistryRoleEnum::CurrentCanonical);
                 } else {
                     if ($replacement['claim'] === null) {
                         throw new SlugPersistenceInvariantException('New replacement claim was not inserted as current.');
@@ -821,8 +821,8 @@ final class SlugLifecycleService
             if ($replacementEvent !== null) {
                 $sourceDrafts[] = $replacementEvent;
             }
-            $sourceDrafts[] = $this->claimEvent(HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_OUT, $command->source, $transferredSlug, null, $originalRole, null, $command->target->scopeProfile->scope, $command->target->entity, $reservation, $command->audit);
-            $targetDraft = $this->claimEvent(HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_IN, $command->target, $transferredSlug, null, $originalRole, null, $command->source->scopeProfile->scope, $command->source->entity, $reservation, $command->audit);
+            $sourceDrafts[] = $this->claimEvent(HistoryEventTypeEnum::OwnershipTransferredOut, $command->source, $transferredSlug, null, $originalRole, null, $command->target->scopeProfile->scope, $command->target->entity, $reservation, $command->audit);
+            $targetDraft = $this->claimEvent(HistoryEventTypeEnum::OwnershipTransferredIn, $command->target, $transferredSlug, null, $originalRole, null, $command->source->scopeProfile->scope, $command->source->entity, $reservation, $command->audit);
             $sourceEvents = $this->appendEvents($source->id, $source->state->historySequence, $sourceDrafts);
             $targetEvents = $this->appendEvents($target->id, $target->state->historySequence, [$targetDraft]);
             if ($replacement === null) {
@@ -835,8 +835,8 @@ final class SlugLifecycleService
                 throw new SlugPersistenceInvariantException('Source current pointer was not retained during transfer.');
             }
             $this->registry->mutateBinding($source->id, $source->state->revision, $source->state->status, $sourceCurrentId, $source->state->historySequence + count($sourceDrafts));
-            $targetStatus = $originalRole === RegistryRoleEnum::CURRENT_CANONICAL ? BindingStatusEnum::ACTIVE : $target->state->status;
-            $this->registry->mutateBinding($target->id, $target->state->revision, $targetStatus, $originalRole === RegistryRoleEnum::CURRENT_CANONICAL ? $transferred->id : $target->currentClaim?->id, $target->state->historySequence + 1);
+            $targetStatus = $originalRole === RegistryRoleEnum::CurrentCanonical ? BindingStatusEnum::Active : $target->state->status;
+            $this->registry->mutateBinding($target->id, $target->state->revision, $targetStatus, $originalRole === RegistryRoleEnum::CurrentCanonical ? $transferred->id : $target->currentClaim?->id, $target->state->historySequence + 1);
             $sourceAfter = $this->requiredBinding($command->source, true);
             $targetAfter = $this->requiredBinding($command->target, true);
             $sourceHistory = $sourceEvents;
@@ -848,7 +848,7 @@ final class SlugLifecycleService
                 $replacementDto = $replacement['claim']->toDto($this->profiles);
                 $replacementAfterClaims = $this->claimsDto($source->id, true);
                 $nested = new SlugMutationResultDTO(
-                    OperationTypeEnum::ATOMIC_TRANSFER,
+                    OperationTypeEnum::AtomicTransfer,
                     $this->operationKey($reservation),
                     false,
                     $source,
@@ -856,13 +856,13 @@ final class SlugLifecycleService
                     $replacementAfterClaims,
                     $transferredSlug,
                     $replacementDto->slug,
-                    $replacement['kind'] === 'RESTORED' ? ChangeTypeEnum::RESTORED : ChangeTypeEnum::CHANGED,
+                    $replacement['kind'] === 'RESTORED' ? ChangeTypeEnum::Restored : ChangeTypeEnum::Changed,
                     $sourceAfter->state->revision,
                     [$sourceEvents[0]],
                 );
             }
             $result = new AtomicTransferResultDTO(
-                OperationTypeEnum::ATOMIC_TRANSFER,
+                OperationTypeEnum::AtomicTransfer,
                 $this->operationKey($reservation),
                 false,
                 $sourceParticipant,
@@ -1049,7 +1049,7 @@ final class SlugLifecycleService
         if ($expectedRevision === null || $binding->revision !== $expectedRevision) {
             throw new SlugRevisionConflictException('A RELEASED Binding requires its current revision.');
         }
-        if ($binding->status !== BindingStatusEnum::RELEASED) {
+        if ($binding->status !== BindingStatusEnum::Released) {
             throw new SlugAssignmentNotPermittedException('Assignment requires an absent or RELEASED Binding.');
         }
     }
@@ -1057,7 +1057,7 @@ final class SlugLifecycleService
     /** Enforces the active or inactive state required by claim-bearing mutations. */
     private function assertCurrentBearingBinding(BindingDTO $binding): void
     {
-        if (! in_array($binding->state->status, [BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE], true) || $binding->currentClaim === null) {
+        if (! in_array($binding->state->status, [BindingStatusEnum::Active, BindingStatusEnum::Inactive], true) || $binding->currentClaim === null) {
             throw new SlugAssignmentNotPermittedException('This lifecycle operation requires an ACTIVE or INACTIVE Binding.');
         }
     }
@@ -1065,7 +1065,7 @@ final class SlugLifecycleService
     /** @param list<RegistryClaimRecord> $claims */
     private function currentClaim(array $claims): RegistryClaimRecord
     {
-        $current = array_values(array_filter($claims, static fn(RegistryClaimRecord $claim): bool => $claim->role === RegistryRoleEnum::CURRENT_CANONICAL));
+        $current = array_values(array_filter($claims, static fn(RegistryClaimRecord $claim): bool => $claim->role === RegistryRoleEnum::CurrentCanonical));
         if (count($current) !== 1) {
             throw new SlugPersistenceInvariantException('Binding must have exactly one current canonical claim.');
         }
@@ -1311,7 +1311,7 @@ final class SlugLifecycleService
             return;
         }
         $snapshot = ResultSnapshotEncoder::encode($result);
-        $this->operations->commitSnapshot($reservation->operation->id, new ResultSnapshotMetadata('transfer', 1, OperationTypeEnum::ATOMIC_TRANSFER, $reservation->operation->operationKey, $snapshot), $this->profiles);
+        $this->operations->commitSnapshot($reservation->operation->id, new ResultSnapshotMetadata('transfer', 1, OperationTypeEnum::AtomicTransfer, $reservation->operation->operationKey, $snapshot), $this->profiles);
     }
 
     /**
@@ -1415,11 +1415,11 @@ final class SlugLifecycleService
                 continue;
             }
             if ($same !== null) {
-                if ($same->role === RegistryRoleEnum::HISTORICAL_CANONICAL) {
+                if ($same->role === RegistryRoleEnum::HistoricalCanonical) {
                     $selection = ['kind' => 'RESTORED', 'slug' => $same->toDto($this->profiles)->slug, 'claim' => $same];
                     break;
                 }
-                if (in_array($same->role, [RegistryRoleEnum::ACTIVE_ALIAS, RegistryRoleEnum::RETIRED_ALIAS], true)) {
+                if (in_array($same->role, [RegistryRoleEnum::ActiveAlias, RegistryRoleEnum::RetiredAlias], true)) {
                     throw new SlugAliasOperationNotPermittedException('Transfer replacement cannot use an alias claim.');
                 }
                 continue;
@@ -1436,7 +1436,7 @@ final class SlugLifecycleService
                 }
                 continue;
             }
-            $newClaim = $this->registry->insertClaim($this->scopeId($sourceClaims), $source->id, $candidate, RegistryRoleEnum::CURRENT_CANONICAL);
+            $newClaim = $this->registry->insertClaim($this->scopeId($sourceClaims), $source->id, $candidate, RegistryRoleEnum::CurrentCanonical);
             if ($newClaim === null) {
                 if ($intent->mode->value === 'EXACT') {
                     throw new SlugAlreadyClaimedException('The exact replacement was claimed by another Binding during transfer.');
@@ -1450,12 +1450,12 @@ final class SlugLifecycleService
             throw new SlugAllocationExhaustedException('All transfer replacement candidates are unavailable.');
         }
         $event = $this->claimEvent(
-            $selection['kind'] === 'RESTORED' ? HistoryEventTypeEnum::RESTORED : HistoryEventTypeEnum::CHANGED,
+            $selection['kind'] === 'RESTORED' ? HistoryEventTypeEnum::Restored : HistoryEventTypeEnum::Changed,
             $command->source,
             $selection['slug'],
             $movedSlug,
-            RegistryRoleEnum::CURRENT_CANONICAL,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
+            RegistryRoleEnum::CurrentCanonical,
             null,
             null,
             $reservation,

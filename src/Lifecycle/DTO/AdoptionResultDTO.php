@@ -28,9 +28,9 @@ final readonly class AdoptionResultDTO implements JsonSerializable
         public HistoryEventDTO $historyEvent,
     ) {
         [$eventType, $role] = match ($operationType) {
-            OperationTypeEnum::ADOPT_CURRENT => [HistoryEventTypeEnum::ADOPTED_CURRENT, RegistryRoleEnum::CURRENT_CANONICAL],
-            OperationTypeEnum::ADOPT_HISTORICAL => [HistoryEventTypeEnum::ADOPTED_HISTORICAL, RegistryRoleEnum::HISTORICAL_CANONICAL],
-            OperationTypeEnum::ADOPT_ALIAS => [HistoryEventTypeEnum::ADOPTED_ALIAS, RegistryRoleEnum::ACTIVE_ALIAS],
+            OperationTypeEnum::AdoptCurrent => [HistoryEventTypeEnum::AdoptedCurrent, RegistryRoleEnum::CurrentCanonical],
+            OperationTypeEnum::AdoptHistorical => [HistoryEventTypeEnum::AdoptedHistorical, RegistryRoleEnum::HistoricalCanonical],
+            OperationTypeEnum::AdoptAlias => [HistoryEventTypeEnum::AdoptedAlias, RegistryRoleEnum::ActiveAlias],
             default => throw new SlugInvalidArgumentException('Adoption result requires an adoption operation.'),
         };
         if ($operationKey !== null && preg_match('/\A[a-f0-9]{32}\z/', $operationKey) !== 1) {
@@ -49,10 +49,10 @@ final readonly class AdoptionResultDTO implements JsonSerializable
         if ($after->state->revision - ($before?->state->revision ?? 0) !== 1) {
             throw new SlugInvalidArgumentException('Adoption must advance the Binding revision once.');
         }
-        if ($operationType === OperationTypeEnum::ADOPT_CURRENT) {
+        if ($operationType === OperationTypeEnum::AdoptCurrent) {
             if (
-                ($before !== null && $before->state->status !== BindingStatusEnum::RELEASED)
-                || $after->state->status !== BindingStatusEnum::ACTIVE
+                ($before !== null && $before->state->status !== BindingStatusEnum::Released)
+                || $after->state->status !== BindingStatusEnum::Active
                 || ! $adoptedClaim->matches($after->currentClaim)
             ) {
                 throw new SlugInvalidArgumentException('Current adoption must activate a new or released Binding with the adopted claim.');

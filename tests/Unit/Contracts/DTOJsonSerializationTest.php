@@ -46,15 +46,15 @@ final class DTOJsonSerializationTest extends TestCase
         yield 'audit' => [new AuditContextDTO('actor', ' reason ', 'correlation', '0123456789abcdef0123456789abcdef'), ['actor_key', 'reason', 'correlation_key', 'idempotency_key']];
         yield 'generated' => [new GeneratedSlugDTO($scope->expectedProfileKey, 'Hello', $slug), ['profile_key', 'source', 'slug']];
         yield 'canonical' => [new CanonicalSlugDTO($scope->expectedProfileKey, 'hello', $slug), ['profile_key', 'input', 'slug']];
-        yield 'lookup' => [new LookupCanonicalizationDTO($scope->expectedProfileKey, 'hello', InputFormCanonicalityEnum::CANONICAL, $slug), ['profile_key', 'decoded_segment', 'canonicality', 'canonical_slug']];
+        yield 'lookup' => [new LookupCanonicalizationDTO($scope->expectedProfileKey, 'hello', InputFormCanonicalityEnum::Canonical, $slug), ['profile_key', 'decoded_segment', 'canonicality', 'canonical_slug']];
         yield 'scope' => [new ScopeDTO(1, $scope->scope, $scope->expectedProfileKey, ContractFixtures::date(), ContractFixtures::date()), ['id', 'scope', 'profile_key', 'created_at', 'updated_at']];
         yield 'scope operational summary' => [new ScopeOperationalSummaryDTO(new ScopeDTO(1, $scope->scope, $scope->expectedProfileKey, ContractFixtures::date(), ContractFixtures::date()), 3, 1, 1, 1, 4, 1, 1, 1, 1, 2), ['scope', 'bindings_total', 'bindings_active', 'bindings_inactive', 'bindings_released', 'registry_claims_total', 'registry_current_canonical', 'registry_historical_canonical', 'registry_active_aliases', 'registry_retired_aliases', 'history_events_total']];
         yield 'current' => [new CurrentSlugDTO($binding, $claim, 1), ['binding', 'claim', 'revision']];
-        yield 'alias' => [new AliasDTO(ContractFixtures::claim($identity, $slug, 201, RegistryRoleEnum::ACTIVE_ALIAS), true, 1), ['claim', 'resolvable_as_alias', 'binding_revision']];
-        yield 'availability' => [new SlugAvailabilityDTO($scope, 'hello', $slug, AvailabilityStatusEnum::AVAILABLE, $binding, true), ['scope_profile', 'requested_input', 'canonical_slug', 'status', 'owner', 'advisory']];
-        yield 'resolution' => [new SlugResolutionDTO($scope, 'hello', InputFormCanonicalityEnum::CANONICAL, $slug, $slug, MatchKindEnum::CURRENT, \Maatify\Slug\Lifecycle\Enum\BindingStatusEnum::ACTIVE, $slug, $identity->entity, 1), ['scope_profile', 'requested_segment', 'input_canonicality', 'lookup_canonical_slug', 'matched_slug', 'match_kind', 'binding_status', 'current_slug', 'entity', 'binding_revision']];
-        yield 'transition intent' => [new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'hello'), ['mode', 'value']];
-        yield 'transfer intent' => [new TransferReplacementIntentDTO(ClaimIntentModeEnum::GENERATED, 'Hello source'), ['mode', 'value']];
+        yield 'alias' => [new AliasDTO(ContractFixtures::claim($identity, $slug, 201, RegistryRoleEnum::ActiveAlias), true, 1), ['claim', 'resolvable_as_alias', 'binding_revision']];
+        yield 'availability' => [new SlugAvailabilityDTO($scope, 'hello', $slug, AvailabilityStatusEnum::Available, $binding, true), ['scope_profile', 'requested_input', 'canonical_slug', 'status', 'owner', 'advisory']];
+        yield 'resolution' => [new SlugResolutionDTO($scope, 'hello', InputFormCanonicalityEnum::Canonical, $slug, $slug, MatchKindEnum::Current, \Maatify\Slug\Lifecycle\Enum\BindingStatusEnum::Active, $slug, $identity->entity, 1), ['scope_profile', 'requested_segment', 'input_canonicality', 'lookup_canonical_slug', 'matched_slug', 'match_kind', 'binding_status', 'current_slug', 'entity', 'binding_revision']];
+        yield 'transition intent' => [new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'hello'), ['mode', 'value']];
+        yield 'transfer intent' => [new TransferReplacementIntentDTO(ClaimIntentModeEnum::Generated, 'Hello source'), ['mode', 'value']];
         yield 'mutation result' => [ContractFixtures::mutation(), ['operation_type', 'operation_key', 'replayed', 'before', 'after', 'affected_claims', 'previous_slug', 'current_slug', 'change_type', 'revision', 'history_events']];
         yield 'transition result' => [ContractFixtures::transition(), ['operation_type', 'operation_key', 'replayed', 'mode', 'target_created', 'source_result', 'target_result', 'source_before', 'source_after', 'target_before', 'target_after', 'source_claim', 'target_claim', 'source_revision', 'target_revision', 'history_events']];
         yield 'transfer result' => [ContractFixtures::transfer(), ['operation_type', 'operation_key', 'replayed', 'source_result', 'target_result', 'transferred_claim', 'source_replacement_result', 'source_revision', 'target_revision', 'history_events']];
@@ -87,7 +87,7 @@ final class DTOJsonSerializationTest extends TestCase
         $identity = ContractFixtures::identity(1);
         $binding = ContractFixtures::binding($identity, 100);
         $slug = ContractFixtures::slug('hello');
-        $alias = ContractFixtures::claim($identity, $slug, 200, RegistryRoleEnum::ACTIVE_ALIAS);
+        $alias = ContractFixtures::claim($identity, $slug, 200, RegistryRoleEnum::ActiveAlias);
         $foreign = ContractFixtures::claim(ContractFixtures::identity(2), $slug, 200);
 
         yield 'different claim ID' => [$binding, ContractFixtures::claim($identity, $slug, 201)];
@@ -97,7 +97,7 @@ final class DTOJsonSerializationTest extends TestCase
             200,
             $identity,
             $slug,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
             ContractFixtures::date(),
             ContractFixtures::date()->modify('-1 second'),
         )];
@@ -125,7 +125,7 @@ final class DTOJsonSerializationTest extends TestCase
     public static function invalidCurrentBindingClaims(): iterable
     {
         $slug = ContractFixtures::slug('hello');
-        yield 'alias presented as current' => [ContractFixtures::claim(ContractFixtures::identity(1), $slug, 200, RegistryRoleEnum::ACTIVE_ALIAS)];
+        yield 'alias presented as current' => [ContractFixtures::claim(ContractFixtures::identity(1), $slug, 200, RegistryRoleEnum::ActiveAlias)];
         yield 'current claim belonging to another Binding' => [ContractFixtures::claim(ContractFixtures::identity(2), $slug, 200)];
     }
 
@@ -140,9 +140,9 @@ final class DTOJsonSerializationTest extends TestCase
     /** @return iterable<string, array{RegistryRoleEnum, bool}> */
     public static function invalidAliasStates(): iterable
     {
-        yield 'canonical claim' => [RegistryRoleEnum::CURRENT_CANONICAL, true];
-        yield 'resolvable retired alias' => [RegistryRoleEnum::RETIRED_ALIAS, true];
-        yield 'non-resolvable active alias' => [RegistryRoleEnum::ACTIVE_ALIAS, false];
+        yield 'canonical claim' => [RegistryRoleEnum::CurrentCanonical, true];
+        yield 'resolvable retired alias' => [RegistryRoleEnum::RetiredAlias, true];
+        yield 'non-resolvable active alias' => [RegistryRoleEnum::ActiveAlias, false];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('invalidAliasStates')]
@@ -155,7 +155,7 @@ final class DTOJsonSerializationTest extends TestCase
 
     public function testAliasAcceptsNonResolvableRetiredClaim(): void
     {
-        $claim = ContractFixtures::claim(ContractFixtures::identity(1), ContractFixtures::slug('hello'), 200, RegistryRoleEnum::RETIRED_ALIAS);
+        $claim = ContractFixtures::claim(ContractFixtures::identity(1), ContractFixtures::slug('hello'), 200, RegistryRoleEnum::RetiredAlias);
         self::assertFalse(new AliasDTO($claim, false, 1)->resolvableAsAlias);
     }
 

@@ -119,7 +119,7 @@ final class PdoSchemaInstallTest extends MySqlIntegrationTestCase
         $result = $engine->changeExact(new ChangeExactCommand($binding, 'post-upgrade', 1, new AuditContextDTO()));
         self::assertSame('post-upgrade', $result->after->currentClaim?->slug->value);
         $resolved = $engine->resolve(new ResolutionCriteria($scope, 'retained-alias'));
-        self::assertSame(MatchKindEnum::ALIAS, $resolved->matchKind);
+        self::assertSame(MatchKindEnum::Alias, $resolved->matchKind);
         self::assertSame('post-upgrade', $resolved->currentSlug?->value);
         self::assertSame([[0, 101], [101, 101]], $this->readRows("SELECT binding_partition, owner_binding_id FROM maa_slug_registry_lock_keys WHERE slug = 'post-upgrade' ORDER BY binding_partition"));
     }

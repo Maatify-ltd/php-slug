@@ -78,13 +78,13 @@ final class LowercaseWordsV1Profile implements SlugProfileInterface
         try {
             $this->assertCanonicalSlug($value);
         } catch (InvalidArgumentException) {
-            return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::INVALID, null);
+            return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::Invalid, null);
         }
 
         return new LookupCanonicalizationDTO(
             $this->profileKey,
             $decodedSegment,
-            $value === $decodedSegment ? InputFormCanonicalityEnum::CANONICAL : InputFormCanonicalityEnum::NON_CANONICAL,
+            $value === $decodedSegment ? InputFormCanonicalityEnum::Canonical : InputFormCanonicalityEnum::NonCanonical,
             Slug::fromProfile($this, $value),
         );
     }

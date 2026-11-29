@@ -7,22 +7,22 @@ namespace Maatify\Slug\Lifecycle\Enum;
 /** Durable history event categories exposed by lifecycle reads. */
 enum HistoryEventTypeEnum: string
 {
-    case ASSIGNED = 'ASSIGNED';
-    case CHANGED = 'CHANGED';
-    case RESTORED = 'RESTORED';
-    case ALIAS_ADDED = 'ALIAS_ADDED';
-    case ALIAS_RETIRED = 'ALIAS_RETIRED';
-    case ALIAS_REACTIVATED = 'ALIAS_REACTIVATED';
-    case ALIAS_PROMOTED = 'ALIAS_PROMOTED';
-    case DEACTIVATED = 'DEACTIVATED';
-    case REACTIVATED = 'REACTIVATED';
-    case SCOPE_TRANSITIONED_OUT = 'SCOPE_TRANSITIONED_OUT';
-    case SCOPE_TRANSITIONED_IN = 'SCOPE_TRANSITIONED_IN';
-    case OWNERSHIP_RELEASED = 'OWNERSHIP_RELEASED';
-    case OWNERSHIP_RELEASED_ALL = 'OWNERSHIP_RELEASED_ALL';
-    case OWNERSHIP_TRANSFERRED_OUT = 'OWNERSHIP_TRANSFERRED_OUT';
-    case OWNERSHIP_TRANSFERRED_IN = 'OWNERSHIP_TRANSFERRED_IN';
-    case ADOPTED_CURRENT = 'ADOPTED_CURRENT';
-    case ADOPTED_HISTORICAL = 'ADOPTED_HISTORICAL';
-    case ADOPTED_ALIAS = 'ADOPTED_ALIAS';
+    case Assigned = 'ASSIGNED';
+    case Changed = 'CHANGED';
+    case Restored = 'RESTORED';
+    case AliasAdded = 'ALIAS_ADDED';
+    case AliasRetired = 'ALIAS_RETIRED';
+    case AliasReactivated = 'ALIAS_REACTIVATED';
+    case AliasPromoted = 'ALIAS_PROMOTED';
+    case Deactivated = 'DEACTIVATED';
+    case Reactivated = 'REACTIVATED';
+    case ScopeTransitionedOut = 'SCOPE_TRANSITIONED_OUT';
+    case ScopeTransitionedIn = 'SCOPE_TRANSITIONED_IN';
+    case OwnershipReleased = 'OWNERSHIP_RELEASED';
+    case OwnershipReleasedAll = 'OWNERSHIP_RELEASED_ALL';
+    case OwnershipTransferredOut = 'OWNERSHIP_TRANSFERRED_OUT';
+    case OwnershipTransferredIn = 'OWNERSHIP_TRANSFERRED_IN';
+    case AdoptedCurrent = 'ADOPTED_CURRENT';
+    case AdoptedHistorical = 'ADOPTED_HISTORICAL';
+    case AdoptedAlias = 'ADOPTED_ALIAS';
 }

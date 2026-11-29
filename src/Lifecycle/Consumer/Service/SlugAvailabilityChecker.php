@@ -46,7 +46,7 @@ final readonly class SlugAvailabilityChecker
                 $criteria->scopeProfile,
                 $criteria->candidate,
                 null,
-                AvailabilityStatusEnum::INVALID,
+                AvailabilityStatusEnum::Invalid,
                 null,
                 true,
             );
@@ -59,11 +59,11 @@ final readonly class SlugAvailabilityChecker
             $owner = $match['owner'] ?? null;
             $status = $owner !== null
                 ? ($this->sameBinding($criteria->requestingBinding, $owner->identity)
-                    ? AvailabilityStatusEnum::OWNED_BY_SAME_BINDING
-                    : AvailabilityStatusEnum::OWNED_BY_OTHER_BINDING)
+                    ? AvailabilityStatusEnum::OwnedBySameBinding
+                    : AvailabilityStatusEnum::OwnedByOtherBinding)
                 : ($this->reservations->isReserved($criteria->scopeProfile->scope, $slug)
-                    ? AvailabilityStatusEnum::RESERVED
-                    : AvailabilityStatusEnum::AVAILABLE);
+                    ? AvailabilityStatusEnum::Reserved
+                    : AvailabilityStatusEnum::Available);
 
             return new SlugAvailabilityDTO($criteria->scopeProfile, $criteria->candidate, $slug, $status, $owner, true);
         }
@@ -73,8 +73,8 @@ final readonly class SlugAvailabilityChecker
         );
         if ($scope === null) {
             $status = $this->reservations->isReserved($criteria->scopeProfile->scope, $slug)
-                ? AvailabilityStatusEnum::RESERVED
-                : AvailabilityStatusEnum::AVAILABLE;
+                ? AvailabilityStatusEnum::Reserved
+                : AvailabilityStatusEnum::Available;
 
             return new SlugAvailabilityDTO($criteria->scopeProfile, $criteria->candidate, $slug, $status, null, true);
         }
@@ -83,8 +83,8 @@ final readonly class SlugAvailabilityChecker
         if ($claim !== null) {
             $owner = $this->owner($claim);
             $status = $this->sameBinding($criteria->requestingBinding, $owner->identity)
-                ? AvailabilityStatusEnum::OWNED_BY_SAME_BINDING
-                : AvailabilityStatusEnum::OWNED_BY_OTHER_BINDING;
+                ? AvailabilityStatusEnum::OwnedBySameBinding
+                : AvailabilityStatusEnum::OwnedByOtherBinding;
 
             return new SlugAvailabilityDTO($criteria->scopeProfile, $criteria->candidate, $slug, $status, $owner, true);
         }
@@ -93,7 +93,7 @@ final readonly class SlugAvailabilityChecker
                 $criteria->scopeProfile,
                 $criteria->candidate,
                 $slug,
-                AvailabilityStatusEnum::RESERVED,
+                AvailabilityStatusEnum::Reserved,
                 null,
                 true,
             );
@@ -103,7 +103,7 @@ final readonly class SlugAvailabilityChecker
             $criteria->scopeProfile,
             $criteria->candidate,
             $slug,
-            AvailabilityStatusEnum::AVAILABLE,
+            AvailabilityStatusEnum::Available,
             null,
             true,
         );

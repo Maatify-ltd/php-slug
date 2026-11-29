@@ -58,8 +58,8 @@ final class CustomGeneratedProfileSystemTest extends MySqlIntegrationTestCase
             match ($operation) {
                 'assign' => $engine->assignGenerated(new AssignGeneratedCommand($source, $value, null, $audit)),
                 'change' => $engine->changeGenerated(new ChangeGeneratedCommand($source, $value, 1, $audit)),
-                'transition' => $engine->transitionScope(new TransitionScopeCommand($source, $targetScope, ScopeTransitionModeEnum::PARALLEL, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::GENERATED, $value), 1, $audit)),
-                'transfer' => $engine->atomicTransfer(new AtomicTransferCommand($source, $target, 'initial', new TransferReplacementIntentDTO(ClaimIntentModeEnum::GENERATED, $value), 1, 2, $audit)),
+                'transition' => $engine->transitionScope(new TransitionScopeCommand($source, $targetScope, ScopeTransitionModeEnum::Parallel, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Generated, $value), 1, $audit)),
+                'transfer' => $engine->atomicTransfer(new AtomicTransferCommand($source, $target, 'initial', new TransferReplacementIntentDTO(ClaimIntentModeEnum::Generated, $value), 1, 2, $audit)),
                 default => throw new \LogicException('Unknown generated operation fixture.'),
             };
             self::assertTrue($this->pdo->inTransaction());

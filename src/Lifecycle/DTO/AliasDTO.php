@@ -20,10 +20,10 @@ final readonly class AliasDTO implements JsonSerializable
         if ($bindingRevision < 0) {
             throw new SlugInvalidArgumentException('bindingRevision must be non-negative.');
         }
-        if (! in_array($claim->role, [RegistryRoleEnum::ACTIVE_ALIAS, RegistryRoleEnum::RETIRED_ALIAS], true)) {
+        if (! in_array($claim->role, [RegistryRoleEnum::ActiveAlias, RegistryRoleEnum::RetiredAlias], true)) {
             throw new SlugInvalidArgumentException('Alias snapshots require an active or retired alias claim.');
         }
-        if ($resolvableAsAlias !== ($claim->role === RegistryRoleEnum::ACTIVE_ALIAS)) {
+        if ($resolvableAsAlias !== ($claim->role === RegistryRoleEnum::ActiveAlias)) {
             throw new SlugInvalidArgumentException('Alias resolution state must match the claim role.');
         }
     }

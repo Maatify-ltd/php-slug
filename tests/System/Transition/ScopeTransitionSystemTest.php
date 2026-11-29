@@ -41,8 +41,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $result = $engine->transitionScope(new TransitionScopeCommand(
             $source,
             $target,
-            ScopeTransitionModeEnum::PARALLEL,
-            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'target-slug'),
+            ScopeTransitionModeEnum::Parallel,
+            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'target-slug'),
             1,
             new AuditContextDTO(),
         ));
@@ -77,8 +77,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
             $result = $engine->transitionScope(new TransitionScopeCommand(
                 $source,
                 $target,
-                ScopeTransitionModeEnum::MOVE,
-                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'snapshot-target-slug'),
+                ScopeTransitionModeEnum::Move,
+                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'snapshot-target-slug'),
                 1,
                 new AuditContextDTO(idempotencyKey: 'snapshot-transition'),
             ));
@@ -118,8 +118,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
             $result = $engine->transitionScope(new TransitionScopeCommand(
                 $source,
                 $target,
-                ScopeTransitionModeEnum::MOVE,
-                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'snapshot-read-back-target-slug'),
+                ScopeTransitionModeEnum::Move,
+                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'snapshot-read-back-target-slug'),
                 1,
                 new AuditContextDTO(idempotencyKey: 'snapshot-read-back-transition'),
             ));
@@ -180,8 +180,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
             $result = $engine->transitionScope(new TransitionScopeCommand(
                 $source,
                 $target,
-                ScopeTransitionModeEnum::PARALLEL,
-                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::GENERATED, 'Occupied'),
+                ScopeTransitionModeEnum::Parallel,
+                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Generated, 'Occupied'),
                 1,
                 new AuditContextDTO(),
             ));
@@ -224,8 +224,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
                 $engine->transitionScope(new TransitionScopeCommand(
                     $source,
                     $target,
-                    ScopeTransitionModeEnum::MOVE,
-                    new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'missing-target-slug'),
+                    ScopeTransitionModeEnum::Move,
+                    new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'missing-target-slug'),
                     1,
                     new AuditContextDTO(),
                 ));
@@ -251,8 +251,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $command = new TransitionScopeCommand(
             $source,
             $target,
-            ScopeTransitionModeEnum::PARALLEL,
-            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'replay-target-slug'),
+            ScopeTransitionModeEnum::Parallel,
+            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'replay-target-slug'),
             1,
             new AuditContextDTO(idempotencyKey: 'snapshot-replay-transition'),
         );
@@ -290,8 +290,8 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $command = new TransitionScopeCommand(
             $source,
             $target,
-            ScopeTransitionModeEnum::MOVE,
-            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'move-target-slug'),
+            ScopeTransitionModeEnum::Move,
+            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'move-target-slug'),
             1,
             $audit,
         );
@@ -395,11 +395,11 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $target = $this->scope('transition-semantics-target');
         $engine->assignExact(new AssignExactCommand($source, 'semantic-source-slug', null, new AuditContextDTO()));
         $audit = new AuditContextDTO(idempotencyKey: 'transition-semantic-key');
-        $command = new TransitionScopeCommand($source, $target, ScopeTransitionModeEnum::PARALLEL, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'semantic-target-slug'), 1, $audit);
+        $command = new TransitionScopeCommand($source, $target, ScopeTransitionModeEnum::Parallel, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'semantic-target-slug'), 1, $audit);
         $engine->transitionScope($command);
 
         try {
-            $engine->transitionScope(new TransitionScopeCommand($source, $target, ScopeTransitionModeEnum::PARALLEL, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'different-target-slug'), 1, $audit));
+            $engine->transitionScope(new TransitionScopeCommand($source, $target, ScopeTransitionModeEnum::Parallel, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'different-target-slug'), 1, $audit));
             self::fail('A changed transition fingerprint was accepted for one idempotency key.');
         } catch (\Maatify\Slug\Lifecycle\Exception\SlugIdempotencyConflictException $exception) {
             self::assertSame(\Maatify\Slug\Lifecycle\Exception\SlugIdempotencyConflictException::class, $exception::class);
@@ -408,9 +408,9 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $competing = $this->identityInScope('transition-competing-source', 'competing-source');
         $engine->assignExact(new AssignExactCommand($competing, 'competing-source-slug', null, new AuditContextDTO()));
         $competitionTarget = $this->scope('transition-competing-target');
-        $engine->transitionScope(new TransitionScopeCommand($competing, $competitionTarget, ScopeTransitionModeEnum::PARALLEL, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'competing-target-slug'), 1, new AuditContextDTO(idempotencyKey: 'competition-first')));
+        $engine->transitionScope(new TransitionScopeCommand($competing, $competitionTarget, ScopeTransitionModeEnum::Parallel, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'competing-target-slug'), 1, new AuditContextDTO(idempotencyKey: 'competition-first')));
         try {
-            $engine->transitionScope(new TransitionScopeCommand($competing, $competitionTarget, ScopeTransitionModeEnum::PARALLEL, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'competing-other-slug'), 1, new AuditContextDTO(idempotencyKey: 'competition-second')));
+            $engine->transitionScope(new TransitionScopeCommand($competing, $competitionTarget, ScopeTransitionModeEnum::Parallel, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'competing-other-slug'), 1, new AuditContextDTO(idempotencyKey: 'competition-second')));
             self::fail('A different idempotency key bypassed an existing target Binding.');
         } catch (SlugRevisionConflictException $exception) {
             self::assertSame(SlugRevisionConflictException::class, $exception::class);
@@ -420,7 +420,7 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $engine->assignExact(new AssignExactCommand($stale, 'stale-source-slug', null, new AuditContextDTO()));
         $beforeBindings = $this->scalarInt('SELECT COUNT(*) FROM maa_slug_bindings');
         try {
-            $engine->transitionScope(new TransitionScopeCommand($stale, $this->scope('transition-stale-target'), ScopeTransitionModeEnum::MOVE, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'stale-target-slug'), 0, new AuditContextDTO()));
+            $engine->transitionScope(new TransitionScopeCommand($stale, $this->scope('transition-stale-target'), ScopeTransitionModeEnum::Move, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'stale-target-slug'), 0, new AuditContextDTO()));
             self::fail('A stale source revision was accepted.');
         } catch (SlugRevisionConflictException) {
             self::assertSame($beforeBindings, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_bindings'));
@@ -437,7 +437,7 @@ final class ScopeTransitionSystemTest extends MySqlIntegrationTestCase
         $scopesBefore = $this->scalarInt('SELECT COUNT(*) FROM maa_slug_scopes');
         $bindingsBefore = $this->scalarInt('SELECT COUNT(*) FROM maa_slug_bindings');
         try {
-            $mismatchEngine->transitionScope(new TransitionScopeCommand($mismatchSource, $mismatchTarget, ScopeTransitionModeEnum::MOVE, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'profile-target-slug'), 1, new AuditContextDTO()));
+            $mismatchEngine->transitionScope(new TransitionScopeCommand($mismatchSource, $mismatchTarget, ScopeTransitionModeEnum::Move, new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'profile-target-slug'), 1, new AuditContextDTO()));
             self::fail('A target profile mismatch was accepted.');
         } catch (SlugScopeProfileMismatchException) {
             self::assertSame($scopesBefore, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_scopes'));

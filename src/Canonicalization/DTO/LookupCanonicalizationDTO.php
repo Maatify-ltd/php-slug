@@ -19,7 +19,7 @@ final readonly class LookupCanonicalizationDTO implements JsonSerializable
         public InputFormCanonicalityEnum $canonicality,
         public ?Slug $canonicalSlug,
     ) {
-        if ($canonicality === InputFormCanonicalityEnum::INVALID && $canonicalSlug !== null) {
+        if ($canonicality === InputFormCanonicalityEnum::Invalid && $canonicalSlug !== null) {
             throw new \Maatify\Slug\Exception\SlugInvalidArgumentException('Invalid lookup cannot have a canonical slug.');
         }
     }

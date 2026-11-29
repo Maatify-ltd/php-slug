@@ -145,7 +145,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
                 'scope_id' => $scope->id,
                 'entity_type' => $entity->entityType,
                 'entity_key' => $entity->entityKey,
-                'status' => BindingStatusEnum::RELEASED->value,
+                'status' => BindingStatusEnum::Released->value,
                 'revision' => 0,
                 'history_sequence' => 0,
                 'created_at' => $now,
@@ -435,7 +435,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
         }
         $statement->execute([
             'current_registry_id' => $registryId,
-            'status' => BindingStatusEnum::ACTIVE->value,
+            'status' => BindingStatusEnum::Active->value,
             'updated_at' => $this->timestamp(),
             'binding_id' => $bindingId,
             'expected_revision' => $expectedRevision,

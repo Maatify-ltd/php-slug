@@ -11,6 +11,7 @@ The format follows Keep a Changelog conventions and Semantic Versioning.
 
 ### Changed
 
+- **Breaking:** Public enum cases now use PascalCase as PER Coding Style 3.1 requires, for example `BindingStatusEnum::ACTIVE` is now `BindingStatusEnum::Active`. Backing values are unchanged, so stored rows, result snapshots, JSON, `->value`, `from()`, and `tryFrom()` keep working. Replace upper-case case references with the PascalCase name of the same value. Code that reads `->name`, uses Reflection on case names, or unserializes enum cases serialized natively by RC.2 must be updated or rebuilt. See the [Package Reference](SLUG_PACKAGE_REFERENCE.md#63-dtos-and-enums).
 - The PHP constraint is now `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. CI verifies PHP 8.4 and 8.5.
 - Management pagination uses Stable `maatify/php-persistence ^1.0`. Update legacy pagination imports and consumer type hints when moving from Slug RC.2. If you used a checkout with Persistence RC.2, see the [pagination upgrade notes](SLUG_PACKAGE_REFERENCE.md#pagination-upgrade) for enum case names and cached native serialized values.
 

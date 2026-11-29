@@ -230,10 +230,10 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
     private function assertResultOperationCompatibility(string $resultType, OperationTypeEnum $operationType): void
     {
         $valid = match ($resultType) {
-            'mutation' => ! in_array($operationType, [OperationTypeEnum::TRANSITION_SCOPE, OperationTypeEnum::ATOMIC_TRANSFER, OperationTypeEnum::ADOPT_CURRENT, OperationTypeEnum::ADOPT_HISTORICAL, OperationTypeEnum::ADOPT_ALIAS], true),
-            'transition' => $operationType === OperationTypeEnum::TRANSITION_SCOPE,
-            'transfer' => $operationType === OperationTypeEnum::ATOMIC_TRANSFER,
-            'adoption' => in_array($operationType, [OperationTypeEnum::ADOPT_CURRENT, OperationTypeEnum::ADOPT_HISTORICAL, OperationTypeEnum::ADOPT_ALIAS], true),
+            'mutation' => ! in_array($operationType, [OperationTypeEnum::TransitionScope, OperationTypeEnum::AtomicTransfer, OperationTypeEnum::AdoptCurrent, OperationTypeEnum::AdoptHistorical, OperationTypeEnum::AdoptAlias], true),
+            'transition' => $operationType === OperationTypeEnum::TransitionScope,
+            'transfer' => $operationType === OperationTypeEnum::AtomicTransfer,
+            'adoption' => in_array($operationType, [OperationTypeEnum::AdoptCurrent, OperationTypeEnum::AdoptHistorical, OperationTypeEnum::AdoptAlias], true),
             default => false,
         };
         if (! $valid) {

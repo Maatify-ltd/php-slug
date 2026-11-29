@@ -418,7 +418,7 @@ try {
 
     $lookup = $text->canonicalizeLookup($profileKey, 'CONSUMER-PAGE');
     expect($lookup instanceof LookupCanonicalizationDTO, 'Lookup canonicalization did not return the public LookupCanonicalizationDTO.');
-    expect($lookup->canonicality === InputFormCanonicalityEnum::NON_CANONICAL, 'Lookup canonicalization did not classify non-canonical input.');
+    expect($lookup->canonicality === InputFormCanonicalityEnum::NonCanonical, 'Lookup canonicalization did not classify non-canonical input.');
 
     foreach (["J\u{030C}" => "\u{01F0}", "\u{03AA}\u{0301}" => "\u{0390}"] as $source => $expected) {
         $unicodeKey = new SlugProfileKey('unicode-v1');
@@ -441,7 +441,7 @@ try {
     expect(! $assigned->replayed, 'The clean assignment unexpectedly replayed.');
     expect($assigned->after->state->currentSlug?->value === 'consumer-page', 'Assignment did not persist the canonical current slug.');
     expect($assigned->after->state->revision === 1, 'Assignment did not produce revision 1.');
-    expect($assigned->changeType === ChangeTypeEnum::ASSIGNED, 'Assignment returned an unexpected change type.');
+    expect($assigned->changeType === ChangeTypeEnum::Assigned, 'Assignment returned an unexpected change type.');
 
     $changed = $engine->changeExact(new ChangeExactCommand(
         $identity,
@@ -453,12 +453,12 @@ try {
     expect($changed->after->state->currentSlug?->value === 'updated-page', 'Change did not persist the new canonical current slug.');
     expect($changed->previousSlug?->value === 'consumer-page', 'Change did not expose the previous slug.');
     expect($changed->after->state->revision === 2, 'Change did not produce revision 2.');
-    expect($changed->changeType === ChangeTypeEnum::CHANGED, 'Change returned an unexpected change type.');
+    expect($changed->changeType === ChangeTypeEnum::Changed, 'Change returned an unexpected change type.');
 
     $resolved = $engine->resolve(new \Maatify\Slug\Lifecycle\Consumer\Criteria\ResolutionCriteria($scopeProfile, 'UPDATED-PAGE'));
     expect($resolved instanceof SlugResolutionDTO, 'Resolution did not return the public SlugResolutionDTO.');
-    expect($resolved->inputCanonicality === InputFormCanonicalityEnum::NON_CANONICAL, 'Resolution did not expose lookup canonicalization.');
-    expect($resolved->matchKind === MatchKindEnum::CURRENT, 'Resolution did not match the current claim.');
+    expect($resolved->inputCanonicality === InputFormCanonicalityEnum::NonCanonical, 'Resolution did not expose lookup canonicalization.');
+    expect($resolved->matchKind === MatchKindEnum::Current, 'Resolution did not match the current claim.');
     expect($resolved->matchedSlug?->value === 'updated-page', 'Resolution returned an unexpected matched slug.');
     expect($resolved->entity?->entityKey === 'consumer-entity-' . $run, 'Resolution returned an unexpected public entity reference.');
     expect($resolved->bindingRevision === 2, 'Resolution returned an unexpected binding revision.');
@@ -481,7 +481,7 @@ try {
         expect($coldReader->getCurrent(new \Maatify\Slug\Lifecycle\Criteria\CurrentSlugCriteria($identity))?->revision === 2, 'A cold READ ONLY query failed.');
         expect($readPdo->inTransaction(), 'The package ended the Host read-only transaction.');
         $availability = $coldReader->checkAvailability(new \Maatify\Slug\Lifecycle\Consumer\Criteria\AvailabilityCriteria($scopeProfile, 'updated-page', $identity));
-        expect($availability->status === \Maatify\Slug\Lifecycle\Consumer\Enum\AvailabilityStatusEnum::OWNED_BY_SAME_BINDING, 'Read-only availability returned an unexpected owner.');
+        expect($availability->status === \Maatify\Slug\Lifecycle\Consumer\Enum\AvailabilityStatusEnum::OwnedBySameBinding, 'Read-only availability returned an unexpected owner.');
         expect($availability->owner?->state->revision === 2, 'Read-only availability returned an unexpected owner revision.');
         expect($readPdo->inTransaction(), 'Availability ended the Host transaction.');
     } finally {
@@ -655,7 +655,7 @@ function runConcurrencyProof(PDO $pdo, SlugEngine $engine, SlugProfileKey $profi
         expect(($winners[0]['class'] ?? null) === SlugMutationResultDTO::class, 'Consumer race winner did not return the public SlugMutationResultDTO.');
         expect(($winners[0]['slug'] ?? null) === 'race-slug', 'Consumer race winner returned an unexpected slug.');
         expect(($winners[0]['revision'] ?? null) === 2, 'Consumer race winner returned an unexpected revision.');
-        expect(($winners[0]['changeType'] ?? null) === ChangeTypeEnum::CHANGED->value, 'Consumer race winner returned an unexpected change type.');
+        expect(($winners[0]['changeType'] ?? null) === ChangeTypeEnum::Changed->value, 'Consumer race winner returned an unexpected change type.');
         expect(($losers[0]['exception'] ?? null) === SlugAlreadyClaimedException::class, 'Consumer race loser did not return SlugAlreadyClaimedException.');
 
         $scopeId = scalarInt($pdo, 'SELECT id FROM maa_slug_scopes WHERE namespace = :namespace', ['namespace' => $namespace]);

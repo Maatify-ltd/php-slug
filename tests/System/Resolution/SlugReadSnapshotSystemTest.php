@@ -68,7 +68,7 @@ final class SlugReadSnapshotSystemTest extends MySqlIntegrationTestCase
                 self::assertSame(1, $current->revision);
             } else {
                 $resolved = $reader->resolve(new ResolutionCriteria($identity->scopeProfile, 'old-slug'));
-                self::assertSame(MatchKindEnum::CURRENT, $resolved->matchKind);
+                self::assertSame(MatchKindEnum::Current, $resolved->matchKind);
                 self::assertSame('old-slug', $resolved->matchedSlug?->value);
                 self::assertSame('old-slug', $resolved->currentSlug?->value);
                 self::assertSame(1, $resolved->bindingRevision);

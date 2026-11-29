@@ -183,7 +183,7 @@ final class PadSpaceCandidateProfile implements SlugProfileInterface
         return new LookupCanonicalizationDTO(
             $this->key(),
             $decodedSegment,
-            InputFormCanonicalityEnum::CANONICAL,
+            InputFormCanonicalityEnum::Canonical,
             Slug::fromProfile($this, $decodedSegment),
         );
     }

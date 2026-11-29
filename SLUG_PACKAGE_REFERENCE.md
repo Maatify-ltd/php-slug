@@ -333,6 +333,8 @@ BindingStateResultDTO, ScopeTransitionResultDTO,
 AtomicTransferResultDTO, AdoptionResultDTO
 ```
 
+Every public enum is string-backed. Each case name is the PascalCase form of its backing value; for example, `BindingStatusEnum::Active` has the value `'ACTIVE'` and `RegistryRoleEnum::CurrentCanonical` has the value `'CURRENT_CANONICAL'`. Persist, transmit, and compare enum values with `->value`, `from()`, or `tryFrom()`. Case names changed in `1.0.0-rc.3`; the [CHANGELOG](CHANGELOG.md) records the migration from `1.0.0-rc.2`.
+
 Locked enum values are:
 
 ```text
