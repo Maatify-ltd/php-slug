@@ -151,6 +151,7 @@ final class PerCs31Verifier
         $this->verifySwitches($file, $tokens);
         $this->verifyAnonymousClassAttributes($file, $source, $tokens);
         $this->verifyEnumConstantVisibility($file, $tokens);
+        $this->verifyEnumCaseNames($file, $tokens);
         $this->verifyArrayOpeningBracket($file, $tokens);
         $this->verifyMethodArgumentLayout($file, $tokens);
     }
@@ -238,7 +239,7 @@ final class PerCs31Verifier
         for ($index = $openBrace + 1; $index < $closeBrace; $index++) {
             $token = $tokens[$index];
 
-            if ($token === '{') {
+            if ($this->opensBrace($token)) {
                 $depth++;
             } elseif ($token === '}') {
                 $depth--;
@@ -305,7 +306,7 @@ final class PerCs31Verifier
         for ($index = $start; $index < $end; $index++) {
             $token = $tokens[$index];
 
-            if ($token === '{') {
+            if ($this->opensBrace($token)) {
                 $braceDepth++;
                 $statement = [];
                 continue;
@@ -451,7 +452,7 @@ final class PerCs31Verifier
                 continue;
             }
 
-            if ($token === '{') {
+            if ($this->opensBrace($token)) {
                 $scopes[] = $pendingEnum ? 'enum' : 'other';
                 $pendingEnum = false;
                 continue;
@@ -468,6 +469,52 @@ final class PerCs31Verifier
                 if ($next !== null && is_array($tokens[$next]) && $tokens[$next][0] === T_CONST) {
                     $this->error($file, $token[2], 'enum non-public constants MUST use private, not protected');
                 }
+            }
+        }
+    }
+
+    /**
+     * Rejects enum case names that are not PascalCase, as PER-CS 3.1 §9 requires.
+     *
+     * Each word starts with an uppercase letter followed by at least one lowercase
+     * letter or digit, so `ACTIVE`, `Active_Alias`, and `activeAlias` are rejected.
+     *
+     * @param list<array{0:int,1:string,2:int}|string> $tokens
+     */
+    private function verifyEnumCaseNames(string $file, array $tokens): void
+    {
+        $pendingEnum = false;
+        $scopes = [];
+
+        foreach ($tokens as $index => $token) {
+            if (is_array($token) && $token[0] === T_ENUM) {
+                $pendingEnum = true;
+                continue;
+            }
+
+            if ($this->opensBrace($token)) {
+                $scopes[] = $pendingEnum && $token === '{' ? 'enum' : 'other';
+                $pendingEnum = false;
+                continue;
+            }
+
+            if ($token === '}') {
+                array_pop($scopes);
+                continue;
+            }
+
+            if (!is_array($token) || $token[0] !== T_CASE || end($scopes) !== 'enum') {
+                continue;
+            }
+
+            $name = $this->nextMeaningful($tokens, $index);
+
+            if ($name === null || !is_array($tokens[$name]) || $tokens[$name][0] !== T_STRING) {
+                continue;
+            }
+
+            if (preg_match('/^(?:[A-Z][a-z0-9]+)+$/D', $tokens[$name][1]) !== 1) {
+                $this->error($file, $tokens[$name][2], sprintf('enum case "%s" MUST use PascalCase', $tokens[$name][1]));
             }
         }
     }
@@ -943,13 +990,27 @@ final class PerCs31Verifier
         return $next !== null && $tokens[$next] === $expected ? $next : null;
     }
 
+    /**
+     * Reports whether a token opens a brace pair closed by a plain `}`.
+     *
+     * Interpolation inside strings (`{$value}` and `${value}`) opens with a
+     * dedicated token but still closes with `}`, so brace depth counters must
+     * treat both forms as openers.
+     *
+     * @param array{0:int,1:string,2:int}|string $token
+     */
+    private function opensBrace(array|string $token): bool
+    {
+        return $token === '{' || (is_array($token) && in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true));
+    }
+
     /** @param list<array{0:int,1:string,2:int}|string> $tokens */
     private function matchingToken(array $tokens, int $open, string $opening, string $closing): ?int
     {
         $depth = 0;
 
         for ($index = $open, $count = count($tokens); $index < $count; $index++) {
-            if ($tokens[$index] === $opening) {
+            if ($tokens[$index] === $opening || ($opening === '{' && $this->opensBrace($tokens[$index]))) {
                 $depth++;
             } elseif ($tokens[$index] === $closing) {
                 $depth--;

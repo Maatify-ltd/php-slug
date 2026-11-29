@@ -279,6 +279,72 @@ enum Sample {
     }
 }
 PHP],
+    'enum PascalCase cases pass' => [true, <<<'PHP'
+<?php
+enum Sample: string {
+    case Active = 'ACTIVE';
+    case CurrentCanonical = 'CURRENT_CANONICAL';
+    case Version2 = 'V2';
+}
+PHP],
+    'reject enum upper-case case' => [false, <<<'PHP'
+<?php
+enum Sample: string {
+    case ACTIVE = 'ACTIVE';
+}
+PHP],
+    'reject enum snake-case case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case Current_Canonical;
+}
+PHP],
+    'reject enum camel-case case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case currentCanonical;
+}
+PHP],
+    'reject enum single-letter case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case A;
+}
+PHP],
+    'switch case inside enum method is not an enum case' => [true, <<<'PHP'
+<?php
+enum Sample {
+    case Active;
+
+    public function label(int $value): string {
+        switch ($value) {
+            case SOME_CONSTANT:
+                return "{$value}";
+        }
+
+        return '';
+    }
+}
+PHP],
+    'switch case returning interpolated string pass' => [true, <<<'PHP'
+<?php
+switch ($value) {
+    case 1:
+        return "{$value} and {$map['key']}";
+    default:
+        return '';
+}
+PHP],
+    'reject unterminated case after interpolated string' => [false, <<<'PHP'
+<?php
+switch ($value) {
+    case 1:
+        echo "{$value}";
+    case 2:
+        echo 'two';
+        break;
+}
+PHP],
     'single multiline array argument pass' => [true, "<?php\nconsume([\n    1,\n]);\n"],
     'single multiline closure argument pass' => [true, "<?php\nconsume(function (): void {\n});\n"],
     'reject split scalar argument list first inline' => [false, "<?php\nconsume(\$first,\n    \$second);\n"],
