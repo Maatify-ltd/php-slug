@@ -55,7 +55,8 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
             }
 
             try {
-                if (! $this->pdo->commit()) {
+                // Finish only this transaction, irrespective of the Host's completion_type.
+                if ($this->pdo->exec('COMMIT AND NO CHAIN NO RELEASE') === false) {
                     throw new SlugTransactionParticipationException('Unable to commit the package transaction.');
                 }
             } catch (SlugTransactionParticipationException $exception) {
@@ -175,15 +176,10 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
             return;
         }
 
-        try {
-            if (! $this->pdo->rollBack()) {
-                throw new SlugTransactionParticipationException('Unable to roll back the package transaction.');
-            }
-        } catch (SlugTransactionParticipationException $exception) {
-            throw $exception;
-        } catch (Throwable $throwable) {
-            throw new SlugTransactionParticipationException('Unable to roll back the package transaction.', 0, $throwable);
-        }
+        $this->execOrThrow(
+            'ROLLBACK AND NO CHAIN NO RELEASE',
+            'Unable to roll back the package transaction.',
+        );
     }
 
     /** Rolls back an owned transaction while preserving the original failure. */

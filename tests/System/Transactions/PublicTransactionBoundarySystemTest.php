@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\Slug\Tests\System\Transactions;
 
 use PDO;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Maatify\Slug\Lifecycle\Command\AssignExactCommand;
 use Maatify\Slug\Lifecycle\DTO\AuditContextDTO;
 use Maatify\Slug\Lifecycle\DTO\BindingIdentityDTO;
@@ -198,6 +199,55 @@ final class PublicTransactionBoundarySystemTest extends MySqlIntegrationTestCase
 
             self::assertSame($before, $this->packageCounts($this->pdo));
         }
+    }
+
+    #[DataProvider('ownedCompletionCases')]
+    public function testOwnedCompletionDoesNotChainOrReleaseTheSession(int $completionType, bool $warm): void
+    {
+        $pdo = $this->newTestConnection();
+        $engine = $this->engine(new TestReservedSlugPolicy(['reserved']), $pdo);
+        if ($warm) {
+            $engine->ensureScope($this->identity('warm-completion', 'product')->scopeProfile);
+        }
+        $pdo->exec('SET SESSION completion_type = ' . $completionType);
+        $expectedSetting = $this->completionType($pdo);
+
+        try {
+            $engine->assignExact(new AssignExactCommand($this->identity('owned-completion', 'product'), 'assigned', null, new AuditContextDTO()));
+            self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM maa_slug_registry WHERE slug = 'assigned'"));
+            self::assertFalse($pdo->inTransaction());
+            self::assertSame($expectedSetting, $this->completionType($pdo));
+
+            try {
+                $engine->assignExact(new AssignExactCommand($this->identity('owned-failure', 'product'), 'reserved', null, new AuditContextDTO()));
+                self::fail('The reserved claim unexpectedly succeeded.');
+            } catch (SlugReservedException) {
+                self::assertSame(0, $this->scalarInt("SELECT COUNT(*) FROM maa_slug_scopes WHERE namespace = 'owned-failure'"));
+                self::assertFalse($pdo->inTransaction());
+                self::assertSame($expectedSetting, $this->completionType($pdo));
+            }
+        } finally {
+            unset($engine, $pdo);
+        }
+    }
+
+    /** @return iterable<string, array{int, bool}> */
+    public static function ownedCompletionCases(): iterable
+    {
+        yield 'cold chain' => [1, false];
+        yield 'warm chain' => [1, true];
+        yield 'cold release' => [2, false];
+        yield 'warm release' => [2, true];
+    }
+
+    private function completionType(PDO $pdo): string
+    {
+        $statement = $pdo->query('SELECT @@SESSION.completion_type');
+        self::assertNotFalse($statement);
+        $value = $statement->fetchColumn();
+        self::assertTrue($statement->closeCursor());
+
+        return (string) $value;
     }
 
     private function engine(?TestReservedSlugPolicy $policy = null, ?PDO $pdo = null): SlugEngine

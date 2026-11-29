@@ -36,9 +36,11 @@ final class PdoOwnedRollbackConfirmationTest extends TestCase
         }
     }
 
-    public function testOwnedRollbackDiscardsPendingWritesBeforeReturning(): void
+    #[DataProvider('completionTypes')]
+    public function testOwnedRollbackDiscardsPendingWritesBeforeReturning(int $completionType): void
     {
         $owned = $this->newTestConnection();
+        $owned->exec('SET SESSION completion_type = ' . $completionType);
 
         $result = (new PdoTransactionCoordinator($owned))->run(function () use ($owned): PdoTransactionRollback {
             self::assertSame(1, $owned->exec("UPDATE $this->table SET marker=7 WHERE id=66"));
@@ -50,7 +52,16 @@ final class PdoOwnedRollbackConfirmationTest extends TestCase
 
         self::assertSame('discarded', $result);
         self::assertFalse($owned->inTransaction());
+        self::assertSame(0, $this->marker($owned, 66));
         $this->assertMarkerRolledBack(66);
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function completionTypes(): iterable
+    {
+        yield 'default' => [0];
+        yield 'chain' => [1];
+        yield 'release' => [2];
     }
 
     public function testInjectedInactiveStateLeavesCleanupToTheConnectionOwner(): void
