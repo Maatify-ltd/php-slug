@@ -36,7 +36,9 @@ final class PdoDuplicateClassificationTest extends MySqlIntegrationTestCase
             $this->pdo->exec("SET SESSION lc_messages = 'en_US'");
         }
 
-        self::assertStringNotContainsString(' for key ', (string) ($exception->errorInfo[2] ?? ''));
+        $detail = $exception->errorInfo[2] ?? null;
+        self::assertIsString($detail);
+        self::assertStringNotContainsString(' for key ', $detail);
         self::assertTrue(PdoDuplicateClassifier::matches($exception, 'uk_scope_identity'));
         self::assertFalse(PdoDuplicateClassifier::matches($exception, 'uk_binding_identity'));
     }
