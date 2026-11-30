@@ -318,7 +318,7 @@ jobs:
           ln -s 'physical temporary' "$temp_caller/-"
           (
             cd "$temp_caller"
-            TMPDIR=- bash "$GITHUB_WORKSPACE/tools/ci/test-shell-paths.sh" "$RELEASE_ARTIFACT_TARGET"
+            TMPDIR=- bash "$GITHUB_WORKSPACE/tools/ci/test-shell-paths.sh"
           )
       - name: Verify the release artifact or inactive state
         run: bash tools/ci/run-gate.sh release-artifact "$RELEASE_ARTIFACT_SHA" "$RELEASE_ARTIFACT_TARGET"

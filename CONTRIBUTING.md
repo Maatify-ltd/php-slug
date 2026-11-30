@@ -209,7 +209,7 @@ read verification. Host READ ONLY transactions and both PDO buffering modes are 
 With the release-artifact prerequisites above installed, run this from the checkout:
 
 ```bash
-bash tools/ci/test-shell-paths.sh '1.0.0-rc.3'
+bash tools/ci/test-shell-paths.sh
 bash tools/ci/test-tmpdir-entrypoints.sh
 ```
 
@@ -217,10 +217,13 @@ The first command runs the actual PHP runtime and release-artifact gate commands
 `CDPATH` and absolute/relative `TMPDIR`, using relative and absolute script invocation
 from the checkout and a different working directory. It also directly invokes both
 release-artifact regression suites and the archive verifier, without the gate wrapper,
-with absolute/relative `TMPDIR` and nonempty `CDPATH`. All 28 cases use paths with spaces
-and reject Composer temporary-directory diagnostics even when the command exits zero.
-Pass the configured RC target, or an empty argument when no target is active.
-Working-tree shell edits are applied only to that disposable fixture. The real
+with absolute/relative `TMPDIR` and nonempty `CDPATH`. It runs these commands on two
+disposable fixtures: one with an active release target and one with no target. Both
+use the test-owned release documents in `tools/ci/release-artifact-fixture.sh`, which
+the archive regression suites also use, so the result does not depend on this
+checkout's live release documents. All 56 cases use paths with spaces and reject
+Composer temporary-directory diagnostics even when the command exits zero.
+Working-tree shell edits are applied only to the disposable fixtures. The real
 source index and working tree are left untouched. CI runs the same command.
 
 The second command runs 112 focused entry-point probes: seven scripts, relative and
@@ -249,6 +252,6 @@ After installing the prerequisites above, reproduce these runs from the checkout
     ln -s 'physical temporary' "$temp_caller/-"
     cd "$temp_caller"
     TMPDIR=- bash "$checkout_root/tools/ci/run-integration.sh" mariadb-snapshot
-    TMPDIR=- bash "$checkout_root/tools/ci/test-shell-paths.sh" '1.0.0-rc.3'
+    TMPDIR=- bash "$checkout_root/tools/ci/test-shell-paths.sh"
 )
 ```

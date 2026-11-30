@@ -5,10 +5,12 @@ set -euo pipefail
 unset CDPATH
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-target='1.0.0-rc.3'
+# shellcheck source=tools/ci/release-artifact-fixture.sh
+source "$repo_root/tools/ci/release-artifact-fixture.sh"
+target="$release_fixture_target"
 persistence_floor='^1.0'
 persistence_trial='1.0.0-rc.1'
-canonical_install="composer require maatify/php-slug:$target@RC"
+canonical_install="$release_fixture_install"
 temporary_root="${TMPDIR:-/tmp}"
 if [[ "$temporary_root" != /* ]]; then
     temporary_root="./$temporary_root"
@@ -32,16 +34,8 @@ cp "$repo_root/"{.gitattributes,.gitignore,CONTRIBUTING.md,CODE_OF_CONDUCT.md,LI
 cp "$repo_root/tools/ci/"{run-gate.sh,verify-release-artifact.sh,verify-release-artifact.php,release-artifact-markdown.php,release-artifact-files.php,verify-published-artifact.sh,verify-published-artifact.php} \
     "$base/tools/ci/"
 
-# The fixture has fixed release documents and dependency identity in every repository phase.
-cat > "$base/SLUG_PACKAGE_REFERENCE.md" <<'MARKDOWN'
-# Slug Release Fixture Reference
-
-## 1. Package Identity and Status
-
-| Field | Current value |
-|---|---|
-| Exact release target | `1.0.0-rc.3` |
-MARKDOWN
+# The fixture has fixed release documents, from the shared test-owned source, and a
+# fixed dependency identity in every repository phase.
 php -r '
     $manifest = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
     $fixture = [
@@ -54,45 +48,7 @@ php -r '
     ];
     echo json_encode($fixture, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), PHP_EOL;
 ' "$repo_root/composer.json" "$persistence_floor" > "$base/composer.json"
-cat > "$base/README.md" <<'MARKDOWN'
-# Slug
-
-[![Artifact target](https://img.shields.io/badge/Artifact%20target-1.0.0--rc.3-blue.svg)](#publication-state)
-[![Install after publication](https://img.shields.io/badge/Install%20after%20publication-1.0.0--rc.3%40RC-blue.svg)](#installation)
-
-## Publication State
-
-**Release target:** `1.0.0-rc.3`, a Pre-Stable Release Candidate.
-
-At qualification, `1.0.0-rc.3` is unpublished.
-
-## Installation
-
-MARKDOWN
-printf '%s\n' '```bash' "$canonical_install" '```' >> "$base/README.md"
-cat > "$base/README_AR.md" <<'MARKDOWN'
-# Slug
-
-## حالة النشر
-
-**الإصدار المستهدف:** `1.0.0-rc.3`، نسخة Release Candidate قبل الإصدار المستقر.
-
-حالة النشر عند التأهيل: `1.0.0-rc.3` غير منشورة.
-
-## التثبيت
-
-MARKDOWN
-printf '%s\n' '~~~bash' "$canonical_install" '~~~' >> "$base/README_AR.md"
-cat > "$base/SECURITY.md" <<'MARKDOWN'
-# Security Policy
-
-This artifact targets `1.0.0-rc.3` as a Pre-Stable Release Candidate.
-
-| Version | Supported |
-| --- | --- |
-| `1.0.0-rc.3` pre-release (artifact target) | No |
-MARKDOWN
-printf '%s\n' '# Changelog' '' '## 1.0.0-rc.3' > "$base/CHANGELOG.md"
+write_active_release_presentation "$base"
 printf '<?php\n' > "$base/src/Fixture.php"
 printf 'SELECT 1;\n' > "$base/schema/mysql/fixture.sql"
 printf '# Distribution fixture\n' > "$base/docs/guides/FIXTURE.md"
