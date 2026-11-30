@@ -40,9 +40,19 @@ final class PdoDuplicateClassifierTest extends TestCase
             false,
         ];
         yield 'duplicated value contains a key clause' => [
-            self::duplicate("Duplicate entry 'x'' for key ''uk_operation_key' for key 'maa_slug_operations.uk_operation_binding_idempotency'"),
+            self::duplicate("Duplicate entry 'x' for key 'uk_operation_key' for key 'maa_slug_operations.uk_operation_binding_idempotency'"),
             'uk_operation_key',
             false,
+        ];
+        yield 'German server message' => [
+            self::duplicate("Doppelter Eintrag '1-book' f\u{00FC}r Schl\u{00FC}ssel 'maa_slug_registry.uk_registry_scope_slug'"),
+            'uk_registry_scope_slug',
+            true,
+        ];
+        yield 'French server message' => [
+            self::duplicate("Duplicata du champ '1-book' pour la clef 'uk_registry_scope_slug'"),
+            'uk_registry_scope_slug',
+            true,
         ];
         yield 'constraint name is only a prefix of the key' => [
             self::duplicate("Duplicate entry 'k' for key 'maa_slug_operations.uk_operation_key_v2'"),
@@ -54,7 +64,7 @@ final class PdoDuplicateClassifierTest extends TestCase
             'uk_operation_key',
             false,
         ];
-        yield 'message without a key clause' => [
+        yield 'message without a quoted key' => [
             self::duplicate('Duplicate entry for uk_operation_key'),
             'uk_operation_key',
             false,

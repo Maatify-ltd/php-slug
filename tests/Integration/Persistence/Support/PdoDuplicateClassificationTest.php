@@ -27,6 +27,20 @@ final class PdoDuplicateClassificationTest extends MySqlIntegrationTestCase
         self::assertTrue(PdoDuplicateClassifier::matches($exception, 'uk_scope_identity'));
     }
 
+    public function testIdentifiesTheKeyFromALocalizedServerMessage(): void
+    {
+        $this->pdo->exec("SET SESSION lc_messages = 'de_DE'");
+        try {
+            $exception = $this->duplicateScope('lokalisiert');
+        } finally {
+            $this->pdo->exec("SET SESSION lc_messages = 'en_US'");
+        }
+
+        self::assertStringNotContainsString(' for key ', (string) ($exception->errorInfo[2] ?? ''));
+        self::assertTrue(PdoDuplicateClassifier::matches($exception, 'uk_scope_identity'));
+        self::assertFalse(PdoDuplicateClassifier::matches($exception, 'uk_binding_identity'));
+    }
+
     private function duplicateScope(string $namespace): PDOException
     {
         $insert = $this->pdo->prepare(

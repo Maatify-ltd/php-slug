@@ -19,7 +19,7 @@ The format follows Keep a Changelog conventions and Semantic Versioning.
 
 - Confirmed that the identity returned after each operation, Registry claim, and History insert names the row that statement inserted. A foreign or invalid identity now fails with `SlugPersistenceInvariantException` and leaves no partial lifecycle write, instead of linking or returning another row.
 - Validated the identity returned by the installed-schema probe as a positive integer and bound it to the probe's own row before using it as constraint and lock evidence. An invalid, out-of-range, or foreign identity now fails the compatibility check instead of using another row.
-- Identified the violated unique key of a duplicate-key error from the trailing key clause of the MySQL or MariaDB message instead of any text in it, so a duplicated value that contains another key name no longer selects that key.
+- Identified the violated unique key of a duplicate-key error from the quoted key name that ends the MySQL or MariaDB message, in any server message language, instead of any text in it, so a duplicated value that contains another key name no longer selects that key.
 - Matched same-Binding lifecycle claims using Registry collation equality across changes, aliases, restoration, release, transfers and their replacements, preserving stored slug bytes, no-op behavior, and Host transaction ownership.
 - Restored NFC after Unicode lowercasing before grammar, length checks, and generated truncation, preserving profile keys and existing valid outputs.
 - Made advisory PDO availability observe the claim and its owner together during concurrent release, purge, reuse, and transfer.

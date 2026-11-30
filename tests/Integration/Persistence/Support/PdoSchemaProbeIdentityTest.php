@@ -84,6 +84,24 @@ final class PdoSchemaProbeIdentityTest extends MySqlIntegrationTestCase
         }
     }
 
+    public function testAcceptsLocalizedServerMessages(): void
+    {
+        $pdo = $this->probeConnection();
+        $pdo->exec("SET SESSION lc_messages = 'de_DE'");
+        $pdo->beginTransaction();
+
+        try {
+            (new ReflectionMethod(PdoCapabilityGuard::class, 'probeInstalledSchemaCapabilities'))
+                ->invoke(new PdoCapabilityGuard($pdo));
+
+            self::assertTrue($pdo->inTransaction());
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+        }
+    }
+
     /** @return list<mixed> */
     private static function rows(PDO $pdo, string $sql): array
     {
