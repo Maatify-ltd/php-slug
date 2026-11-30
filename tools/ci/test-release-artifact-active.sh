@@ -147,12 +147,12 @@ new_fixture published-stale-reference
 stale_repo="$scratch/published-stale-reference"
 php -r '
     $contents = file_get_contents($argv[1]);
-    $changed = str_replace("| Exact release target | `1.0.0-rc.3` |", "| Exact release target | `1.0.0-rc.2` |", $contents, $count);
+    $changed = str_replace("| Exact release target | `" . $argv[2] . "` |", "| Exact release target | `1.0.0-rc.2` |", $contents, $count);
     if ($count !== 1) {
         exit(1);
     }
     file_put_contents($argv[1], $changed);
-' "$stale_repo/SLUG_PACKAGE_REFERENCE.md"
+' "$stale_repo/SLUG_PACKAGE_REFERENCE.md" "$target"
 commit_fixture "$stale_repo"
 assert_gate "$stale_repo" 1 'SLUG_PACKAGE_REFERENCE.md must identify exactly one matching release target'
 published_sha="$(git -C "$stale_repo" rev-parse HEAD)"
@@ -210,7 +210,7 @@ changelog_fixture duplicate-dated-target 1 'CHANGELOG.md contains more than one 
     "## $target" '' "## [$target] - 2026-11-17"
 changelog_fixture duplicate-parenthetical-date 1 'CHANGELOG.md contains more than one section for the exact release target.' \
     "## $target" '' "## $target (2026-11-17)"
-changelog_fixture different-dated-target 0 "$pass" "## $target" '' '## [1.0.0-rc.30] - 2026-11-17'
+changelog_fixture different-dated-target 0 "$pass" "## $target" '' "## [${target}0] - 2026-11-17"
 changelog_fixture wrong 1 "$changelog_failure" '## 9999.9999.9999-rc.9999' '' "## $target"
 changelog_fixture missing 1 "$changelog_failure" 'No release sections.'
 changelog_fixture hidden-html 1 "$changelog_failure" '<!--' "## $target" '-->'
@@ -310,7 +310,7 @@ assert_readme_structure() {
 assert_readme_structure en README.md 'Publication State' 'Release target' Installation
 assert_readme_structure ar README_AR.md 'حالة النشر' 'الإصدار المستهدف' 'التثبيت'
 replace_document_marker ar-uppercase-release-version README_AR.md '~^\*\*الإصدار المستهدف:\*\*[^\r\n]+$~m' \
-    '**الإصدار المستهدف:** `1.0.0-RC.3`' 1 "README_AR.md $publication_failure"
+    "**الإصدار المستهدف:** \`$(printf '%s' "$target" | tr '[:lower:]' '[:upper:]')\`" 1 "README_AR.md $publication_failure"
 
 replace_document_marker stale-install-separate-block README.md "$readme_install_pattern" \
     $'$0\n\n```bash\n'"$stale_install"$'\n```' 1 "README.md $installation_failure"
@@ -318,6 +318,11 @@ replace_document_marker stale-sh-install-separate-block README.md "$readme_insta
     $'$0\n\n```sh\n'"$stale_install"$'\n```' 1 "README.md $installation_failure"
 replace_document_marker environment-prefixed-stale-install README.md "$install_line_pattern" \
     $'$0\nenv COMPOSER_NO_INTERACTION=1 '"$stale_install" 1 "README.md $installation_failure"
+# Testing §4.5: a wrong package or a wrong exact target replacing the canonical command.
+replace_document_marker wrong-install-package README.md "$install_line_pattern" \
+    "composer require maatify/php-slugs:$target@RC" 1 "README.md $installation_failure"
+replace_document_marker wrong-install-target README.md "$install_line_pattern" \
+    'composer require maatify/php-slug:1.0.0-rc.4@RC' 1 "README.md $installation_failure"
 replace_document_marker unexplained-extra-command README.md "$install_line_pattern" \
     $'$0\nphp -v' 1 "README.md $installation_failure"
 replace_document_marker install-block-comment README.md "$install_line_pattern" \
@@ -334,7 +339,7 @@ replace_document_marker historical-install-outside-section README.md "$readme_in
 replace_document_marker historical-arabic-install-outside-section README_AR.md "$readme_install_pattern" \
     $'$0\n\n## أمثلة الإصدارات السابقة\n\n~~~bash\n'"$stale_install"$'\n~~~' 0 "$pass"
 
-security_row_pattern='~^(\| `1\.0\.0-rc\.3` pre-release \(artifact target\) \| )No( \|[^\r\n]*)$~m'
+security_row_pattern="~^(\\| \`${target//./\\.}\` pre-release \\(artifact target\\) \\| )No( \\|[^\\r\\n]*)\$~m"
 security_failure='SECURITY.md must identify the release target and mark it unsupported without conflicting rows.'
 replace_document_marker hidden-security-row SECURITY.md "$security_row_pattern" "$hide_markup" 1 "$security_failure"
 replace_document_marker styled-security-row SECURITY.md "$security_row_pattern" '${1}**No**${2}' 0 "$pass"
@@ -343,7 +348,7 @@ replace_document_marker supported-after-unsupported SECURITY.md "$security_row_p
 replace_document_marker supported-before-unsupported SECURITY.md "$security_row_pattern" \
     $'${1}Yes${2}\n$0' 1 "$security_failure"
 replace_document_marker supported-unrelated-release SECURITY.md "$security_row_pattern" \
-    $'$0\n| `1.0.0-rc.30` pre-release (artifact target) | Yes |' 0 "$pass"
+    $'$0\n| `'"${target}0"$'` pre-release (artifact target) | Yes |' 0 "$pass"
 
 composer_version_fixture() {
     local name="$1"
