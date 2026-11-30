@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Decision ID | `DEC-015` |
-| Status | `PROPOSED` |
+| Status | `ACTIVE` |
 | Scope | `/` |
 | Concern | Local transaction, rollback, and savepoint coordination and matched updates alongside Stable `maatify/php-persistence` |
 | Date | `2026-11-30` |
-| Decision authority | Requires approval by the repository owner. The evaluation is recorded in [Slug #56](https://github.com/Maatify-ltd/php-slug/issues/56#issuecomment-7262042566). |
+| Decision authority | The repository owner approved this decision in [Slug #63](https://github.com/Maatify-ltd/php-slug/pull/63#issuecomment-7271260541). The evaluation is recorded in [Slug #56](https://github.com/Maatify-ltd/php-slug/issues/56#issuecomment-7262042566). |
 | Supersedes | — |
 
 ## Context
