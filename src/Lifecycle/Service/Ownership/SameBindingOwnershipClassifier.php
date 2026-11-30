@@ -21,41 +21,41 @@ final class SameBindingOwnershipClassifier
     public function classify(OperationTypeEnum $operation, RegistryRoleEnum $role): SameBindingDecisionEnum
     {
         return match ($operation) {
-            OperationTypeEnum::ASSIGN_EXACT,
-            OperationTypeEnum::ASSIGN_GENERATED => SameBindingDecisionEnum::REJECT_ASSIGNMENT,
+            OperationTypeEnum::AssignExact,
+            OperationTypeEnum::AssignGenerated => SameBindingDecisionEnum::RejectAssignment,
 
-            OperationTypeEnum::CHANGE_EXACT,
-            OperationTypeEnum::CHANGE_GENERATED => match ($role) {
-                RegistryRoleEnum::CURRENT_CANONICAL => SameBindingDecisionEnum::NATURAL_NO_OP,
-                RegistryRoleEnum::HISTORICAL_CANONICAL => SameBindingDecisionEnum::RESTORE_HISTORICAL,
-                RegistryRoleEnum::ACTIVE_ALIAS,
-                RegistryRoleEnum::RETIRED_ALIAS => SameBindingDecisionEnum::REJECT_ALIAS_OPERATION,
+            OperationTypeEnum::ChangeExact,
+            OperationTypeEnum::ChangeGenerated => match ($role) {
+                RegistryRoleEnum::CurrentCanonical => SameBindingDecisionEnum::NaturalNoOp,
+                RegistryRoleEnum::HistoricalCanonical => SameBindingDecisionEnum::RestoreHistorical,
+                RegistryRoleEnum::ActiveAlias,
+                RegistryRoleEnum::RetiredAlias => SameBindingDecisionEnum::RejectAliasOperation,
             },
 
-            OperationTypeEnum::RESTORE_HISTORICAL => $role === RegistryRoleEnum::HISTORICAL_CANONICAL
-                ? SameBindingDecisionEnum::RESTORE_HISTORICAL
-                : SameBindingDecisionEnum::REJECT_HISTORICAL_RESTORE,
+            OperationTypeEnum::RestoreHistorical => $role === RegistryRoleEnum::HistoricalCanonical
+                ? SameBindingDecisionEnum::RestoreHistorical
+                : SameBindingDecisionEnum::RejectHistoricalRestore,
 
-            OperationTypeEnum::ADD_ALIAS => match ($role) {
-                RegistryRoleEnum::HISTORICAL_CANONICAL => SameBindingDecisionEnum::ADD_ALIAS,
-                RegistryRoleEnum::ACTIVE_ALIAS => SameBindingDecisionEnum::NATURAL_NO_OP,
-                RegistryRoleEnum::CURRENT_CANONICAL,
-                RegistryRoleEnum::RETIRED_ALIAS => SameBindingDecisionEnum::REJECT_ALIAS_OPERATION,
+            OperationTypeEnum::AddAlias => match ($role) {
+                RegistryRoleEnum::HistoricalCanonical => SameBindingDecisionEnum::AddAlias,
+                RegistryRoleEnum::ActiveAlias => SameBindingDecisionEnum::NaturalNoOp,
+                RegistryRoleEnum::CurrentCanonical,
+                RegistryRoleEnum::RetiredAlias => SameBindingDecisionEnum::RejectAliasOperation,
             },
 
-            OperationTypeEnum::RETIRE_ALIAS => $role === RegistryRoleEnum::ACTIVE_ALIAS
-                ? SameBindingDecisionEnum::RETIRE_ALIAS
-                : SameBindingDecisionEnum::REJECT_ALIAS_OPERATION,
+            OperationTypeEnum::RetireAlias => $role === RegistryRoleEnum::ActiveAlias
+                ? SameBindingDecisionEnum::RetireAlias
+                : SameBindingDecisionEnum::RejectAliasOperation,
 
-            OperationTypeEnum::REACTIVATE_ALIAS => $role === RegistryRoleEnum::RETIRED_ALIAS
-                ? SameBindingDecisionEnum::REACTIVATE_ALIAS
-                : SameBindingDecisionEnum::REJECT_ALIAS_OPERATION,
+            OperationTypeEnum::ReactivateAlias => $role === RegistryRoleEnum::RetiredAlias
+                ? SameBindingDecisionEnum::ReactivateAlias
+                : SameBindingDecisionEnum::RejectAliasOperation,
 
-            OperationTypeEnum::PROMOTE_ALIAS => $role === RegistryRoleEnum::ACTIVE_ALIAS
-                ? SameBindingDecisionEnum::PROMOTE_ALIAS
-                : SameBindingDecisionEnum::REJECT_ALIAS_OPERATION,
+            OperationTypeEnum::PromoteAlias => $role === RegistryRoleEnum::ActiveAlias
+                ? SameBindingDecisionEnum::PromoteAlias
+                : SameBindingDecisionEnum::RejectAliasOperation,
 
-            default => SameBindingDecisionEnum::NO_MATCH,
+            default => SameBindingDecisionEnum::NoMatch,
         };
     }
 }

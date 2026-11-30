@@ -18,7 +18,7 @@ export GIT_NO_REPLACE_OBJECTS=1
 git -c core.hooksPath=/dev/null clone --quiet --shared --no-hardlinks -- "$repo_root" "$fixture"
 script_paths=()
 for script in run-gate.sh run-integration.sh test-shell-paths.sh \
-    test-release-artifact-active.sh test-release-artifact-inactive.sh \
+    test-release-artifact-active.sh test-release-artifact-inactive.sh release-artifact-fixture.sh \
     verify-release-artifact.sh install-release-markdown.sh; do
     script_paths+=("tools/ci/$script")
     cp "$repo_root/tools/ci/$script" "$fixture/tools/ci/$script"
@@ -95,7 +95,6 @@ for invocation in relative absolute; do
             case "$script" in
                 run-gate.sh) tool=php; arguments=(php-runtime "$minor") ;;
                 run-integration.sh) tool=docker; expected_status=1; arguments=(integration) ;;
-                test-shell-paths.sh) arguments=(1.0.0-rc.3) ;;
                 verify-release-artifact.sh) arguments=("$sha" 1.0.0-rc.3) ;;
                 install-release-markdown.sh) arguments=("$scratch/unused-install") ;;
             esac

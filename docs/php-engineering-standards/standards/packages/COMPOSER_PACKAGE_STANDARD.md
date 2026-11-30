@@ -5,7 +5,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-composer-package`
-- **Standard Version:** `7.0.0`
+- **Standard Version:** `8.0.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This document defines the canonical Composer manifest contract represented by `composer.json` for standalone, reusable PHP libraries in the Maatify ecosystem.
@@ -839,6 +839,7 @@ Rules:
 Rules:
 
 - `LICENSE`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `composer.json`, the canonical Package Reference, and any consumer-facing Usage Guide, examples, or `llms.txt` required by `LIBRARY_PRESENTATION_STANDARD.md` MUST NOT be excluded from the Composer-distributed artifact.
+- When required by `std-public-contract-evolution` §8.1, the Artifact Root `DEPRECATIONS.md` MUST NOT be excluded from the Composer-distributed artifact.
 - Runtime source MUST NOT be excluded.
 - Secrets and development artifacts MUST NOT enter the archive.
 - Exclusions MUST be reviewed against the actual Composer-distributed package contents.
@@ -1174,7 +1175,7 @@ Rules:
 - `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` are repository contribution/community surfaces; this Standard does not require them in every Composer archive unless a package explicitly makes them consumer documentation.
 - Tests and documentation MAY remain in source distributions.
 - The required file set is determined by the applicable Library Presentation contract; this Standard owns whether those files actually enter the Composer artifact. Every required file MUST be present in the distributed artifact and reflect the same exact Release Artifact Identity as the runtime and manifest.
-- `archive.exclude`, generated archive behavior, VCS-based dist behavior, and `.gitattributes` `export-ignore` MUST be reviewed together where applicable. No particular `.gitattributes` mechanism is mandatory. An exclusion rule MUST NOT defeat the required file set.
+- `archive.exclude`, generated archive behavior, VCS-based dist behavior, and `.gitattributes` `export-ignore` MUST be reviewed together where applicable. No particular `.gitattributes` mechanism is mandatory. An exclusion rule MUST NOT defeat the required file set. When the registry is required under §19.4, verify its root location, contents, and links in the resulting exact-target consumer-delivery artifact under the existing verification gates, including exposed `dist` where applicable. The publication-safety criteria for the registry and its evidence are owned by `std-public-contract-evolution` §11.2.
 - Generated archives MUST be inspected at Release Artifact Verification when custom archive exclusions or export rules exist; checks MUST inspect the resulting artifact, not only the source repository tree.
 - Package installation MUST NOT depend on files ignored by VCS or excluded from the distribution.
 - Composer repository metadata MAY expose a `source` checkout, a `dist` archive, or both for a package version. These are distinct delivery representations and MUST NOT be assumed to contain identical files. The applicable required-file set MUST be present in each representation that the package's approved distribution policy identifies as a consumer-delivery artifact.
@@ -1464,7 +1465,7 @@ Automated verification of latest dependencies, lowest dependencies, platform req
 - [ ] No credentials, local paths, or private task URLs exist.
 - [ ] `vendor/` is not committed.
 - [ ] As a Maatify Internal Policy, `composer.lock` is not committed.
-- [ ] Package archive rules preserve runtime source and required legal metadata.
+- [ ] Package archive rules preserve runtime source and required legal and consumer files. When required, the delivered `DEPRECATIONS.md` is present and its contents and links pass the existing publication-safety checks (§§19.4 and 26).
 - [ ] `composer validate --strict` succeeds.
 - [ ] Composer metadata matches README, package reference, GitHub metadata, and CI claims.
 - [ ] Latest-compatible dependency verification succeeds in CI.
@@ -1509,6 +1510,11 @@ Primary Composer references:
 Official Composer documentation remains authoritative for Composer mechanics. This Standard remains authoritative for Maatify package policy.
 
 ## Version History
+
+### `8.0.0`
+
+- Issue #209 (`DEC-056`): require Composer archive and VCS distribution to preserve the applicable Artifact Root registry. A previously compliant exclusion could omit it. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major).
+- Owner-approved Mutable Candidate `8.0.0` from Frozen Baseline `7.0.0`, artifact blob `25038a44917a3cd387238e38a8c59105c2952488` at completed VALID Upgrade Adoption Commit `1f560795397f24bddcc3d09b982ff93a77f7154e`. [Owner Version Finalization on 2026-11-24](https://github.com/Maatify-ltd/php-engineering-standards/pull/210#issuecomment-7127402843).
 
 ### `5.0.0`
 

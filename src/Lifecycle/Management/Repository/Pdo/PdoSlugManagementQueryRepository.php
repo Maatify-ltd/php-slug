@@ -448,7 +448,7 @@ final readonly class PdoSlugManagementQueryRepository implements ManagementQuery
     private function aliasFromRow(array $row): AliasDTO
     {
         $claim = $this->claimFromRow($row);
-        return new AliasDTO($claim, $claim->role === RegistryRoleEnum::ACTIVE_ALIAS, $this->int($row, 'binding_revision', 0));
+        return new AliasDTO($claim, $claim->role === RegistryRoleEnum::ActiveAlias, $this->int($row, 'binding_revision', 0));
     }
 
     /** @param array<string, mixed> $row */
@@ -501,7 +501,7 @@ final readonly class PdoSlugManagementQueryRepository implements ManagementQuery
             throw new SlugPersistenceInvariantException('Binding current pointer does not reference a Registry claim owned by that Binding.');
         }
         $hasUnexpectedClaims = PdoRowHydrator::nonNegativeInt($row, 'has_unexpected_claims') !== 0;
-        if ($status === BindingStatusEnum::RELEASED) {
+        if ($status === BindingStatusEnum::Released) {
             if ($row['current_registry_id'] !== null || $hasUnexpectedClaims) {
                 throw new SlugPersistenceInvariantException('Released Binding has live ownership or a current pointer.');
             }
@@ -510,7 +510,7 @@ final readonly class PdoSlugManagementQueryRepository implements ManagementQuery
         }
         if ($row['current_claim_id'] !== null) {
             $role = RegistryRoleEnum::tryFrom(PdoRowHydrator::string($row, 'current_claim_role'));
-            if ($role !== RegistryRoleEnum::CURRENT_CANONICAL) {
+            if ($role !== RegistryRoleEnum::CurrentCanonical) {
                 throw new SlugPersistenceInvariantException('Binding current pointer does not reference a current Registry claim.');
             }
             $claim = new RegistryClaimDTO(

@@ -25,10 +25,10 @@ final readonly class BindingStateDTO implements JsonSerializable
         if ($this->historySequence < 0) {
             throw new SlugInvalidArgumentException('historySequence must be non-negative.');
         }
-        if ($status === BindingStatusEnum::RELEASED && $currentSlug !== null) {
+        if ($status === BindingStatusEnum::Released && $currentSlug !== null) {
             throw new SlugInvalidArgumentException('Released binding state cannot have a current slug.');
         }
-        if ($status !== BindingStatusEnum::RELEASED && $currentSlug === null) {
+        if ($status !== BindingStatusEnum::Released && $currentSlug === null) {
             throw new SlugInvalidArgumentException('Active or inactive binding state requires a current slug.');
         }
     }

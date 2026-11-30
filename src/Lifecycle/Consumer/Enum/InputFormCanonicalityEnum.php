@@ -7,8 +7,8 @@ namespace Maatify\Slug\Lifecycle\Consumer\Enum;
 /** Classification of lookup input relative to its profile canonical form. */
 enum InputFormCanonicalityEnum: string
 {
-    case CANONICAL = 'CANONICAL';
-    case NON_CANONICAL = 'NON_CANONICAL';
-    case INVALID = 'INVALID';
-    case NOT_APPLICABLE = 'NOT_APPLICABLE';
+    case Canonical = 'CANONICAL';
+    case NonCanonical = 'NON_CANONICAL';
+    case Invalid = 'INVALID';
+    case NotApplicable = 'NOT_APPLICABLE';
 }

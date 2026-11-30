@@ -41,7 +41,7 @@ final readonly class ScopeTransitionResultDTO implements JsonSerializable
         public int $targetRevision,
         public array $historyEvents,
     ) {
-        if ($operationType !== OperationTypeEnum::TRANSITION_SCOPE) {
+        if ($operationType !== OperationTypeEnum::TransitionScope) {
             throw new SlugInvalidArgumentException('Transition result requires TRANSITION_SCOPE.');
         }
         if ($operationKey !== null && preg_match('/\A[a-f0-9]{32}\z/', $operationKey) !== 1) {
@@ -61,7 +61,7 @@ final readonly class ScopeTransitionResultDTO implements JsonSerializable
         }
         if (
             $sourceBefore?->currentClaim === null || ! $targetCreated
-            || $targetBefore !== null || $targetAfter->state->status !== BindingStatusEnum::ACTIVE
+            || $targetBefore !== null || $targetAfter->state->status !== BindingStatusEnum::Active
         ) {
             throw new SlugInvalidArgumentException('A transition requires a source with a current claim and a newly created active target.');
         }
@@ -88,14 +88,14 @@ final readonly class ScopeTransitionResultDTO implements JsonSerializable
             throw new SlugInvalidArgumentException('Transition state and history must agree with the participant results.');
         }
 
-        if (! self::recordsTransitionClaim($targetResult, HistoryEventTypeEnum::SCOPE_TRANSITIONED_IN, $targetClaim, $sourceAfter->identity)) {
+        if (! self::recordsTransitionClaim($targetResult, HistoryEventTypeEnum::ScopeTransitionedIn, $targetClaim, $sourceAfter->identity)) {
             throw new SlugInvalidArgumentException('The transition target must record its activation and identify the source.');
         }
-        if ($mode === ScopeTransitionModeEnum::MOVE) {
+        if ($mode === ScopeTransitionModeEnum::Move) {
             if (
-                $sourceAfter->state->status !== BindingStatusEnum::INACTIVE
+                $sourceAfter->state->status !== BindingStatusEnum::Inactive
                 || ! $sourceBefore->currentClaim->matches($sourceAfter->currentClaim)
-                || ! self::recordsTransitionClaim($sourceResult, HistoryEventTypeEnum::SCOPE_TRANSITIONED_OUT, $sourceClaim, $targetAfter->identity)
+                || ! self::recordsTransitionClaim($sourceResult, HistoryEventTypeEnum::ScopeTransitionedOut, $sourceClaim, $targetAfter->identity)
             ) {
                 throw new SlugInvalidArgumentException('A move must retain the source claim and record the deactivation and destination.');
             }
@@ -115,7 +115,7 @@ final readonly class ScopeTransitionResultDTO implements JsonSerializable
 
         return $participant->mutated && count($participant->historyEvents) === 1
             && $event?->eventType === $eventType
-            && $event->claimRoleSnapshot === RegistryRoleEnum::CURRENT_CANONICAL
+            && $event->claimRoleSnapshot === RegistryRoleEnum::CurrentCanonical
             && $event->slugSnapshot?->value === $claim?->value
             && $event->identifiesCounterparty($counterparty);
     }

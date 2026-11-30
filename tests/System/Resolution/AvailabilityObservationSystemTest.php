@@ -60,7 +60,7 @@ final class AvailabilityObservationSystemTest extends MySqlIntegrationTestCase
             }
             $written = true;
             if ($mutation === 'transfer') {
-                $writer->atomicTransfer(new AtomicTransferCommand($owner, $target, 'owned', new TransferReplacementIntentDTO(ClaimIntentModeEnum::EXACT, 'new-current'), 1, 2, $audit));
+                $writer->atomicTransfer(new AtomicTransferCommand($owner, $target, 'owned', new TransferReplacementIntentDTO(ClaimIntentModeEnum::Exact, 'new-current'), 1, 2, $audit));
                 return;
             }
             $writer->releaseAllOwnership(new ReleaseAllOwnershipCommand($owner, 1, $audit));
@@ -75,7 +75,7 @@ final class AvailabilityObservationSystemTest extends MySqlIntegrationTestCase
         try {
             $result = $reader->checkAvailability(new AvailabilityCriteria($request, 'owned', $owner));
             self::assertTrue($written);
-            self::assertSame(AvailabilityStatusEnum::OWNED_BY_SAME_BINDING, $result->status);
+            self::assertSame(AvailabilityStatusEnum::OwnedBySameBinding, $result->status);
             $observedOwner = $result->owner;
             self::assertNotNull($observedOwner);
             self::assertSame($original->after->id, $observedOwner->id);
@@ -83,7 +83,7 @@ final class AvailabilityObservationSystemTest extends MySqlIntegrationTestCase
             self::assertSame(1, $observedOwner->state->revision);
             self::assertSame($hostTransaction, $readerPdo->inTransaction());
             $next = $reader->checkAvailability(new AvailabilityCriteria($request, 'owned', $owner));
-            self::assertSame($mutation === 'purge' ? AvailabilityStatusEnum::AVAILABLE : AvailabilityStatusEnum::OWNED_BY_OTHER_BINDING, $next->status);
+            self::assertSame($mutation === 'purge' ? AvailabilityStatusEnum::Available : AvailabilityStatusEnum::OwnedByOtherBinding, $next->status);
         } finally {
             if ($readerPdo->inTransaction()) {
                 $readerPdo->rollBack();

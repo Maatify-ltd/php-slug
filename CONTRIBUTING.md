@@ -35,7 +35,7 @@ Use a [repository checkout](https://github.com/Maatify-ltd/php-slug) for this se
 - **Docker Engine:** Required for Integration, System, complete-suite, Consumer Harness, and examples-smoke gates.
 - **Docker Compose v2:** Required for the repository-owned Integration lifecycle.
 
-CI verifies PHP 8.4 and 8.5. Composer also admits newer PHP 8 minors within this range. Each newer minor needs its own security and compatibility evidence before it can be listed as supported.
+CI verifies PHP 8.4, 8.5, and 8.6. Composer also admits later PHP 8 minors within this range. Each later minor needs its own security and compatibility evidence before it can be listed as supported.
 
 The PHP runtime remains on the host or CI runner. The canonical disposable database uses
 `mysql:8.0.36`, binds a dynamic port on loopback, and uses the temporary database
@@ -180,7 +180,7 @@ bash tools/ci/test-release-artifact-active.sh
 
 For release qualification, run full applicable CI and archive verification on the same candidate commit on `main`. The automated result covers archive SHA and file contents, the Composer manifest, exact release identities and install commands, and the structural CHANGELOG and SECURITY checks.
 
-Review the archived documents on that same SHA and record the semantic result alongside the CI evidence before qualification. Confirm that the publication and availability claims, historical guidance, CHANGELOG allocation and date, and SECURITY support wording match the actual release state in context. Follow [CI Workflow Standard §2.5](https://github.com/Maatify-ltd/php-engineering-standards/blob/7f73468922d4e58b5d86cd9511e1081c28acf420/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification). Repeat verification if the candidate content changes. Tag, Release, and Publish remain subject to owner authorization after qualification.
+Review the archived documents on that same SHA and record the semantic result alongside the CI evidence before qualification. Confirm that the publication and availability claims, historical guidance, CHANGELOG allocation and date, and SECURITY support wording match the actual release state in context. Follow [CI Workflow Standard §2.5](https://github.com/Maatify-ltd/php-engineering-standards/blob/88059312fe18b845e345d1b2b6d3042376e93c73/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification). Repeat verification if the candidate content changes. Tag, Release, and Publish remain subject to owner authorization after qualification.
 
 ### Published Artifact Verification
 
@@ -193,7 +193,7 @@ git fetch origin tag "$tag"
 bash tools/ci/verify-published-artifact.sh "${tag#v}" "$reference"
 ```
 
-The command isolates the external Composer project, home, cache and environment, sets `minimum-stability` to `stable` and grants RC allowance only to the exact Slug version and its pinned Persistence RC when applicable. It verifies the installed delivery mode and reference, the required Git files and their bytes, and release presentation in the installed directory. A zero exit verifies the installed bytes and structural checks and reports `PAV=SEMANTIC_REVIEW_REQUIRED`. Review the release claims in the README, package reference, CHANGELOG and SECURITY at the verified Git reference. The command has already proved that those files exactly match the installed bytes. Record the combined Published Artifact Verification result and retain the command output and semantic review with the release evidence. Use the existing Consumer Verification Harness for independent runtime evidence. See [CI Workflow Standard §2.6](https://github.com/Maatify-ltd/php-engineering-standards/blob/7f73468922d4e58b5d86cd9511e1081c28acf420/standards/packages/CI_WORKFLOW_STANDARD.md#26-published-artifact-verification).
+The command isolates the external Composer project, home, cache and environment, sets `minimum-stability` to `stable` and grants RC allowance only to the exact Slug version and its pinned Persistence RC when applicable. It verifies the installed delivery mode and reference, the required Git files and their bytes, and release presentation in the installed directory. A zero exit verifies the installed bytes and structural checks and reports `PAV=SEMANTIC_REVIEW_REQUIRED`. Review the release claims in the README, package reference, CHANGELOG and SECURITY at the verified Git reference. The command has already proved that those files exactly match the installed bytes. Record the combined Published Artifact Verification result and retain the command output and semantic review with the release evidence. Use the existing Consumer Verification Harness for independent runtime evidence. See [CI Workflow Standard §2.6](https://github.com/Maatify-ltd/php-engineering-standards/blob/88059312fe18b845e345d1b2b6d3042376e93c73/standards/packages/CI_WORKFLOW_STANDARD.md#26-published-artifact-verification).
 
 Thank you for contributing to the stability and reliability of the Maatify Ecosystem!
 
@@ -209,7 +209,7 @@ read verification. Host READ ONLY transactions and both PDO buffering modes are 
 With the release-artifact prerequisites above installed, run this from the checkout:
 
 ```bash
-bash tools/ci/test-shell-paths.sh '1.0.0-rc.3'
+bash tools/ci/test-shell-paths.sh
 bash tools/ci/test-tmpdir-entrypoints.sh
 ```
 
@@ -217,10 +217,13 @@ The first command runs the actual PHP runtime and release-artifact gate commands
 `CDPATH` and absolute/relative `TMPDIR`, using relative and absolute script invocation
 from the checkout and a different working directory. It also directly invokes both
 release-artifact regression suites and the archive verifier, without the gate wrapper,
-with absolute/relative `TMPDIR` and nonempty `CDPATH`. All 28 cases use paths with spaces
-and reject Composer temporary-directory diagnostics even when the command exits zero.
-Pass the configured RC target, or an empty argument when no target is active.
-Working-tree shell edits are applied only to that disposable fixture. The real
+with absolute/relative `TMPDIR` and nonempty `CDPATH`. It runs these commands on two
+disposable fixtures: one with an active release target and one with no target. Both
+use the test-owned release documents in `tools/ci/release-artifact-fixture.sh`, which
+the archive regression suites also use, so the result does not depend on this
+checkout's live release documents. All 48 cases use paths with spaces and reject
+Composer temporary-directory diagnostics even when the command exits zero.
+Working-tree shell edits are applied only to the disposable fixtures. The real
 source index and working tree are left untouched. CI runs the same command.
 
 The second command runs 112 focused entry-point probes: seven scripts, relative and
@@ -249,6 +252,6 @@ After installing the prerequisites above, reproduce these runs from the checkout
     ln -s 'physical temporary' "$temp_caller/-"
     cd "$temp_caller"
     TMPDIR=- bash "$checkout_root/tools/ci/run-integration.sh" mariadb-snapshot
-    TMPDIR=- bash "$checkout_root/tools/ci/test-shell-paths.sh" '1.0.0-rc.3'
+    TMPDIR=- bash "$checkout_root/tools/ci/test-shell-paths.sh"
 )
 ```

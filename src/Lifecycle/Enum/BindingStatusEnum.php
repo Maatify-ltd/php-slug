@@ -7,7 +7,7 @@ namespace Maatify\Slug\Lifecycle\Enum;
 /** Persisted lifecycle status of a binding. */
 enum BindingStatusEnum: string
 {
-    case ACTIVE = 'ACTIVE';
-    case INACTIVE = 'INACTIVE';
-    case RELEASED = 'RELEASED';
+    case Active = 'ACTIVE';
+    case Inactive = 'INACTIVE';
+    case Released = 'RELEASED';
 }

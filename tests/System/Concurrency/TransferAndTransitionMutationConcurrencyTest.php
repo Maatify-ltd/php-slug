@@ -91,8 +91,8 @@ final class TransferAndTransitionMutationConcurrencyTest extends MySqlIntegratio
             self::assertSame(3, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_history'));
             self::assertSame(2, $this->bindingRevision('source', 'transition-source-race'));
             self::assertSame(1, $this->bindingRevision('source', 'transition-target-race'));
-            self::assertSame(BindingStatusEnum::INACTIVE->value, $this->bindingStatus('source'));
-            self::assertSame(BindingStatusEnum::ACTIVE->value, $this->bindingStatus('source', 'transition-target-race'));
+            self::assertSame(BindingStatusEnum::Inactive->value, $this->bindingStatus('source'));
+            self::assertSame(BindingStatusEnum::Active->value, $this->bindingStatus('source', 'transition-target-race'));
             self::assertSame('CURRENT_CANONICAL', $this->claimRole('source', 'transition-main', 'transition-source-race'));
             self::assertSame('CURRENT_CANONICAL', $this->claimRole('source', 'transition-target', 'transition-target-race'));
             self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM maa_slug_history WHERE event_type = 'SCOPE_TRANSITIONED_OUT'"));
@@ -104,7 +104,7 @@ final class TransferAndTransitionMutationConcurrencyTest extends MySqlIntegratio
             self::assertSame(2, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_registry'));
             self::assertSame(2, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_history'));
             self::assertSame(2, $this->bindingRevision('source', 'transition-source-race'));
-            self::assertSame(BindingStatusEnum::ACTIVE->value, $this->bindingStatus('source'));
+            self::assertSame(BindingStatusEnum::Active->value, $this->bindingStatus('source'));
             self::assertSame('CURRENT_CANONICAL', $this->claimRole('source', 'transition-replacement', 'transition-source-race'));
             self::assertSame('HISTORICAL_CANONICAL', $this->claimRole('source', 'transition-main', 'transition-source-race'));
             self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_scopes WHERE namespace = :namespace', ['namespace' => 'transition-target-race']));

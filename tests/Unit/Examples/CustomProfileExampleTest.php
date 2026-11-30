@@ -28,7 +28,7 @@ final class CustomProfileExampleTest extends TestCase
         self::assertSame(str_repeat('a', 160), $profile->generateFromSource(str_repeat('a', 161))->slug->value);
         self::assertSame(str_repeat('a', 159), $profile->generateFromSource(str_repeat('a', 159) . ' b')->slug->value);
         self::assertSame(str_repeat('a', 160), $profile->canonicalizeClaim(str_repeat('A', 160))->slug->value);
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $profile->canonicalizeLookup(str_repeat('a', 160))->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $profile->canonicalizeLookup(str_repeat('a', 160))->canonicality);
     }
 
     #[DataProvider('unsafeSources')]
@@ -57,7 +57,7 @@ final class CustomProfileExampleTest extends TestCase
     {
         $profile = new LowercaseWordsV1Profile();
         $lookup = $profile->canonicalizeLookup($value);
-        self::assertSame(InputFormCanonicalityEnum::INVALID, $lookup->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Invalid, $lookup->canonicality);
         self::assertNull($lookup->canonicalSlug);
         $this->expectException(InvalidArgumentException::class);
         $profile->canonicalizeClaim($value);

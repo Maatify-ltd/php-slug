@@ -112,7 +112,7 @@ The following requirements are implemented in the repository:
 | Requirement | Value |
 |---|---|
 | PHP (Composer) | `>=8.4.27 <8.5.0 \|\| >=8.5.12 <9.0.0` |
-| PHP (CI matrix) | PHP 8.4 and 8.5 |
+| PHP (CI matrix) | PHP 8.4, 8.5, and 8.6 |
 | Extensions | `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | Runtime compatibility | `ext-intl` capability and observable-behavior probes; no exact ICU or Unicode-data version pin |
 | Database adapter | PDO MySQL with MySQL-compatible semantics |
@@ -333,6 +333,8 @@ BindingStateResultDTO, ScopeTransitionResultDTO,
 AtomicTransferResultDTO, AdoptionResultDTO
 ```
 
+Every public enum is string-backed. Each case name is the PascalCase form of its backing value; for example, `BindingStatusEnum::Active` has the value `'ACTIVE'` and `RegistryRoleEnum::CurrentCanonical` has the value `'CURRENT_CANONICAL'`. Persist, transmit, and compare enum values with `->value`, `from()`, or `tryFrom()`. Case names changed in `1.0.0-rc.3`; the [CHANGELOG](CHANGELOG.md) records the migration from `1.0.0-rc.2`.
+
 Locked enum values are:
 
 ```text
@@ -442,7 +444,7 @@ The persisted path uses direct PDO inside package infrastructure only:
 - Keep `autocommit=ON` when calling persisted operations without an active Host transaction. A session with `autocommit=OFF` requires an active Host transaction before calling Slug. Otherwise the package raises `SlugRuntimeCompatibilityException` before accessing Slug tables. For mutations without an outer transaction, the package owns the transaction. Slug explicitly ends its own MySQL/MariaDB transactions without chaining or releasing the session, including transactions it starts for capability probes. Slug leaves `completion_type` unchanged. The Host controls commit and rollback of any transaction it opened.
 - Schema and write capability checks apply to the database selected on the Host PDO session. Selecting another database invalidates both checks. The next persisted call verifies the selected database, and its first mutation verifies write capabilities before acquiring lifecycle row locks. The Host selects the database between calls.
 - Nested participation uses a savepoint when the capability is supported; otherwise execution fails before mutation with `SlugTransactionParticipationException`.
-- Unique database constraints are the final claim authority. A duplicate is converted semantically only for MySQL `errorInfo[1] === 1062` with known constraint context; other infrastructure throwables are rethrown, retaining `previous` when wrapping.
+- Unique database constraints are the final claim authority. A duplicate is converted semantically only when the driver error number in `errorInfo[1]` is `1062`, as an integer or numeric string, and the quoted key name that ends the MySQL or MariaDB message, in any server message language, is the expected unique key, with or without its table name. Text inside the duplicated value is not used. Any other error, including a duplicate on another key or a message whose key cannot be identified, propagates unchanged; other infrastructure throwables are rethrown, retaining `previous` when wrapping.
 - First-create races on Binding and Scope are reread under lock in the defined paths. There is no savepoint for an attempted `INSERT` and no automatic deadlock retry.
 - `revision` protects same-Binding CAS, and multi-row lifecycle and History mutations are atomic. Lock ordering in transfer and transition is part of the execution contract.
 
@@ -775,7 +777,7 @@ SlugPurgeNotPermittedException, SlugTransactionParticipationException,
 SlugUnsupportedDriverException, SlugPersistenceInvariantException
 ```
 
-The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to MySQL `1062` with constraint context. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged.
+The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to driver error `1062` on the expected unique key, as described in the claim rules above. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged.
 
 For an [owned rollback request](#9-persistence-transactions-and-concurrency), if `PDO::inTransaction()` returns `false` before rollback, the coordinator raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the package-owned transaction.` and `previous === null`. This reports an unconfirmed outcome. The state reading establishes neither rollback nor commit and gives the Host no assurance that the connection was cleaned up or can be reused. The package performs no automatic retry. A throwable from the state check propagates unchanged. If the rollback command returns `false` or throws a PDO exception, the coordinator reports `Unable to roll back the package transaction.`, retaining the PDO exception as `previous` when present.
 

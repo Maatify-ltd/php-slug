@@ -5,7 +5,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-testing`
-- **Standard Version:** `3.0.0`
+- **Standard Version:** `4.0.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This document establishes the canonical, repository-wide Testing Standard for the Maatify ecosystem. Its primary purpose is to protect implemented behavior from regressions and unintended damage during future development.
@@ -136,6 +136,30 @@ A fixed regression MUST be accompanied by a test capable of detecting recurrence
 
 **RED/GREEN evidence for proven defects.** When remediation corrects a **proven existing defect** whose deficient behavior can be safely and reliably reproduced, verification MUST capture a relevant failing execution **before the fix** (RED) and a successful execution **after the fix** (GREEN), using the narrowest test that actually detects the defect. An existing pre-fix failure is sufficient; a redundant test MUST NOT be created solely to produce a RED. If safe and reliable pre-fix reproduction is impracticable, the constraint MUST be stated explicitly, the recurrence-detecting test required above MUST still be retained, and proportionate alternative detection evidence MUST be provided; a RED result MUST NOT be fabricated. A new feature, a refactor, a documentation-only task, absent coverage for correct behavior, or a speculative or unproved defect does not by itself trigger this requirement. It does not replace separately applicable Unit, Integration, System/E2E, Host CI, or other obligations under this Standard, and it does not universally require Mutation Testing.
 
+#### Release Verification Regression Fixtures
+
+A RAV or PAV regression test that simulates a release-qualified archive MUST use deterministic, test-owned inputs representing the target's qualification state. The test MUST run locally independently of live release documentation, network access, and the presence of a local release tag. Keep reused fixture properties in one test-owned source. Apply the applicable release presentation contract to the simulated artifact and retain the relevant required-file, byte/hash, installation-evidence, and cleanup checks of the verifier under test. CI reference, actual historical archive checks, and real PAV remain governed by `std-ci-workflow` §§2.5 and 2.6.
+
+##### Qualified Archive Fixture Example
+
+For a neutral library targeting its first Stable release, `1.2.3`, the test supplies three presentation files for qualification before external publication. The verifier's complete required-file check still applies to the surrounding simulated archive.
+
+```php
+return [
+    'README.md' => "# Example Package v1.2.3\n\nAfter publication, install with `composer require example/example-package:1.2.3`.\n",
+    'CHANGELOG.md' => "## [1.2.3]\n\n- Example release change.\n",
+    'SECURITY.md' => "Status: 1.2.3 is a release target. Stable support starts after publication.\n",
+];
+```
+
+The verifier accepts the qualified presentation. Test the following mutations independently and make each installed specimen byte-identical to its matching reference. The verifier must still reject the specimen on presentation grounds.
+
+| Mutated file | Evidence of an invalid qualification state |
+| --- | --- |
+| README | The package or version identity is wrong, or an install command requests the wrong exact target, including a competing command alongside the correct one. |
+| CHANGELOG | The target heading contains a publication date, including a dated duplicate after an undated heading. |
+| SECURITY | The text asserts that a support line is already available for the unpublished target. |
+
 ### 4.6. Internal-Only Refactors
 If an internal refactor does not create or change externally observable behavior, and existing E2E/system coverage already protects the behavior, that existing coverage MAY be sufficient. The rule is about behavioral protection, not test-count inflation. You are NOT required to write a new E2E test for every trivial internal change.
 
@@ -168,3 +192,11 @@ A task, part, or phase MUST NOT be considered technically complete merely becaus
 Where the feature depends on a real workflow or integration chain, appropriate system-level verification MUST also pass.
 
 For artifacts covered by Section 3.4, completion and readiness also require the Consumer Verification Harness evidence defined there.
+
+## 6. Version History
+
+### `4.0.0`
+
+- [Issue #219](https://github.com/Maatify-ltd/php-engineering-standards/issues/219): require deterministic qualification-state fixtures for applicable RAV/PAV Regression tests, independent of live documents, network access and local release tags. Existing simulations built from live documents can require migration. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen baseline `3.0.0`, artifact blob `6d74329d0c5d262ca1c7c2469947442ec08d9467` at completed VALID Adoption Commit `c1dbb2da062a35c45638abf2bcb2ae210140eb5d`. The cumulative calculation yields Mutable Candidate `4.0.0`.
+- The Project Owner [approved Version Finalization at `4.0.0`](https://github.com/Maatify-ltd/php-engineering-standards/pull/218#issuecomment-7247363905) on 2026-11-29 for reviewed head `0199af210db367eb5368ea8e758b259e07964f61`.

@@ -19,6 +19,7 @@ use Maatify\Slug\Lifecycle\Exception\SlugIdempotencyConflictException;
 use Maatify\Slug\Lifecycle\Exception\SlugPersistenceInvariantException;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoCapabilityGuard;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoDuplicateClassifier;
+use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoInsertedRowIdentity;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoRowHydrator;
 use Maatify\Slug\Lifecycle\Repository\Operation\OperationSnapshotState;
 use Maatify\Slug\Lifecycle\Repository\Operation\ResultSnapshotMetadata;
@@ -230,10 +231,10 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
     private function assertResultOperationCompatibility(string $resultType, OperationTypeEnum $operationType): void
     {
         $valid = match ($resultType) {
-            'mutation' => ! in_array($operationType, [OperationTypeEnum::TRANSITION_SCOPE, OperationTypeEnum::ATOMIC_TRANSFER, OperationTypeEnum::ADOPT_CURRENT, OperationTypeEnum::ADOPT_HISTORICAL, OperationTypeEnum::ADOPT_ALIAS], true),
-            'transition' => $operationType === OperationTypeEnum::TRANSITION_SCOPE,
-            'transfer' => $operationType === OperationTypeEnum::ATOMIC_TRANSFER,
-            'adoption' => in_array($operationType, [OperationTypeEnum::ADOPT_CURRENT, OperationTypeEnum::ADOPT_HISTORICAL, OperationTypeEnum::ADOPT_ALIAS], true),
+            'mutation' => ! in_array($operationType, [OperationTypeEnum::TransitionScope, OperationTypeEnum::AtomicTransfer, OperationTypeEnum::AdoptCurrent, OperationTypeEnum::AdoptHistorical, OperationTypeEnum::AdoptAlias], true),
+            'transition' => $operationType === OperationTypeEnum::TransitionScope,
+            'transfer' => $operationType === OperationTypeEnum::AtomicTransfer,
+            'adoption' => in_array($operationType, [OperationTypeEnum::AdoptCurrent, OperationTypeEnum::AdoptHistorical, OperationTypeEnum::AdoptAlias], true),
             default => false,
         };
         if (! $valid) {
@@ -298,12 +299,12 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
             return new PdoTransactionRollback($existing);
         }
 
-        $id = filter_var($this->pdo->lastInsertId(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) {
-            throw new SlugPersistenceInvariantException('Operation insert did not return a valid id.');
-        }
-
-        return $id;
+        return PdoInsertedRowIdentity::require(
+            $this->pdo,
+            'maa_slug_operations',
+            ['operation_key' => $operationKey],
+            'Operation insert did not return a valid id.',
+        );
     }
 
     /** Requires the caller to own the transaction containing the operation. */

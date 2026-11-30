@@ -58,15 +58,15 @@ final class TestSlugProfile implements SlugProfileInterface
         try {
             $canonical = $this->canonicalizeClaim($decodedSegment)->slug;
         } catch (SlugInvalidArgumentException) {
-            return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::INVALID, null);
+            return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::Invalid, null);
         }
 
         return new LookupCanonicalizationDTO(
             $this->profileKey,
             $decodedSegment,
             $canonical->value === $decodedSegment
-                ? InputFormCanonicalityEnum::CANONICAL
-                : InputFormCanonicalityEnum::NON_CANONICAL,
+                ? InputFormCanonicalityEnum::Canonical
+                : InputFormCanonicalityEnum::NonCanonical,
             $canonical,
         );
     }

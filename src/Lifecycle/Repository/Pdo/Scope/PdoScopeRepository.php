@@ -89,7 +89,7 @@ final readonly class PdoScopeRepository implements ScopePersistenceInterface, Re
                         'scope_id' => $scope->id,
                         'entity_type' => $entity->entityType,
                         'entity_key' => $entity->entityKey,
-                        'status' => BindingStatusEnum::RELEASED->value,
+                        'status' => BindingStatusEnum::Released->value,
                         'revision' => 0,
                         'history_sequence' => 0,
                         'created_at' => $now,
@@ -433,7 +433,7 @@ final readonly class PdoScopeRepository implements ScopePersistenceInterface, Re
                 $entity->entityKey,
             );
 
-            if ($status === BindingStatusEnum::RELEASED) {
+            if ($status === BindingStatusEnum::Released) {
                 if ($currentRegistryId !== null || $claims !== []) {
                     throw new SlugPersistenceInvariantException('Released Binding has live ownership or a current pointer.');
                 }
@@ -442,13 +442,13 @@ final readonly class PdoScopeRepository implements ScopePersistenceInterface, Re
             } else {
                 $currentClaims = array_values(array_filter(
                     $claims,
-                    static fn(RegistryClaimDTO $claim): bool => $claim->role === RegistryRoleEnum::CURRENT_CANONICAL,
+                    static fn(RegistryClaimDTO $claim): bool => $claim->role === RegistryRoleEnum::CurrentCanonical,
                 ));
                 if ($currentRegistryId === null || count($currentClaims) !== 1) {
                     throw new SlugPersistenceInvariantException('Active or inactive Binding has an invalid current pointer.');
                 }
                 $currentClaim = $currentClaims[0];
-                if ($currentClaim->id !== $currentRegistryId || $currentClaim->role !== RegistryRoleEnum::CURRENT_CANONICAL) {
+                if ($currentClaim->id !== $currentRegistryId || $currentClaim->role !== RegistryRoleEnum::CurrentCanonical) {
                     throw new SlugPersistenceInvariantException('Binding current pointer does not reference its current claim.');
                 }
                 $currentSlug = $currentClaim->slug;

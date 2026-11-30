@@ -11,7 +11,7 @@
 
 ## المتطلبات
 
-- PHP (Composer): `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. تتحقق CI من PHP 8.4 و8.5. يسمح Composer أيضًا بفروع PHP 8 الأحدث ضمن هذا النطاق. يلزم دليل مستقل على الأمان والتوافق لكل فرع أحدث قبل إعلان دعمه.
+- PHP (Composer): `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. تتحقق CI من PHP 8.4 و8.5 و8.6. يسمح Composer أيضًا بفروع PHP 8 اللاحقة ضمن هذا النطاق. يلزم دليل مستقل على الأمان والتوافق لكل فرع لاحق قبل إعلان دعمه.
 - `ext-filter` و`ext-intl` و`ext-mbstring` و`ext-pdo` و`ext-pdo_mysql`.
 - تحتاج الـProfiles المدمجة إلى capabilities الـnormalization والـtransliteration من `ext-intl`، وتتحقق الحزمة منها أثناء التشغيل. لا يوجد إصدار محدد مطلوب من ICU أو Unicode.
 - يحتاج المسار stateless إلى production Composer autoload فقط.

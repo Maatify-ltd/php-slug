@@ -107,9 +107,9 @@ final class ReadCapabilitySystemTest extends MySqlIntegrationTestCase
             $reader->getCurrent(new CurrentSlugCriteria($identity));
             self::assertSame(0, $probes, 'A public read must not execute the DML capability probes.');
             $reader->assignExact(new AssignExactCommand($newIdentity, 'new', null, new AuditContextDTO()));
-            self::assertSame(2, $probes, 'The first mutation must still execute its insert and duplicate probes.');
+            self::assertSame(4, $probes, 'The first mutation must still execute its insert, identity, lock, and duplicate probes.');
             $reader->changeExact(new ChangeExactCommand($newIdentity, 'changed', 1, new AuditContextDTO()));
-            self::assertSame(2, $probes);
+            self::assertSame(4, $probes, 'A later mutation must reuse the verified schema capabilities.');
             self::assertTrue($pdo->inTransaction());
         } finally {
             $pdo->rollBack();

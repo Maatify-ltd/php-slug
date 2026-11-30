@@ -11,18 +11,21 @@ The format follows Keep a Changelog conventions and Semantic Versioning.
 
 ### Changed
 
-- The PHP constraint is now `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. CI verifies PHP 8.4 and 8.5.
+- **Breaking:** Public enum cases now use PascalCase as PER Coding Style 3.1 requires, for example `BindingStatusEnum::ACTIVE` is now `BindingStatusEnum::Active`. Backing values are unchanged, so stored rows, result snapshots, JSON, `->value`, `from()`, and `tryFrom()` keep working. Replace upper-case case references with the PascalCase name of the same value. Code that reads `->name`, uses Reflection on case names, or unserializes enum cases serialized natively by RC.2 must be updated or rebuilt. See the [Package Reference](SLUG_PACKAGE_REFERENCE.md#63-dtos-and-enums).
+- The PHP constraint is now `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. CI verifies PHP 8.4, 8.5, and 8.6.
 - Management pagination uses Stable `maatify/php-persistence ^1.0`. Update legacy pagination imports and consumer type hints when moving from Slug RC.2. If you used a checkout with Persistence RC.2, see the [pagination upgrade notes](SLUG_PACKAGE_REFERENCE.md#pagination-upgrade) for enum case names and cached native serialized values.
 
 ### Fixed
 
+- Confirmed that the identity returned after each operation, Registry claim, and History insert names the row that statement inserted. A foreign or invalid identity now fails with `SlugPersistenceInvariantException` and leaves no partial lifecycle write, instead of linking or returning another row.
+- Validated the identity returned by the installed-schema probe as a positive integer and bound it to the probe's own row before using it as constraint and lock evidence. An invalid, out-of-range, or foreign identity now fails the compatibility check instead of using another row.
+- Identified the violated unique key of a duplicate-key error from the quoted key name that ends the MySQL or MariaDB message, in any server message language, instead of any text in it, so a duplicated value that contains another key name no longer selects that key.
 - Matched same-Binding lifecycle claims using Registry collation equality across changes, aliases, restoration, release, transfers and their replacements, preserving stored slug bytes, no-op behavior, and Host transaction ownership.
 - Restored NFC after Unicode lowercasing before grammar, length checks, and generated truncation, preserving profile keys and existing valid outputs.
 - Made advisory PDO availability observe the claim and its owner together during concurrent release, purge, reuse, and transfer.
 - Kept public PDO query verification read-only; first mutations still perform the separate rollback-protected write probes.
 - Made local gate and archive scripts independent of `CDPATH`, relative `TMPDIR`, and spaces in temporary paths, including child commands reached through direct script invocation, with maintained real-command regressions.
 - Resolved relative temporary-directory names beginning with `-` as literal paths in all seven shell entry points and the published-artifact driver, including the name `-`, with maintained startup probes for absolute paths, spaces, and symlinks.
-
 - Preserved custom profile grammars during generated allocation across assignment, change, scope transition, and transfer replacement. Profile-rejected numeric suffixes no longer prevent allocation of a free base.
 - Applied input-safety and 160-code-point boundaries in the runnable custom-profile example, and corrected the management Criteria inventory and History sorting reference.
 - Lifecycle mutations reject a missing or incomplete Schema 003 with `SlugRuntimeCompatibilityException` before taking lifecycle locks.

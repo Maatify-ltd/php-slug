@@ -28,7 +28,7 @@ final class ResultSnapshotStorageTest extends TestCase
             'mutation' => ContractFixtures::mutation(),
             'transition' => ContractFixtures::transition(),
             'transfer' => ContractFixtures::transfer(),
-            'alias-transfer' => ContractFixtures::nonCurrentTransfer(RegistryRoleEnum::ACTIVE_ALIAS),
+            'alias-transfer' => ContractFixtures::nonCurrentTransfer(RegistryRoleEnum::ActiveAlias),
             'adoption' => ContractFixtures::adoption(),
             default => throw new \LogicException('Unknown result fixture.'),
         };
@@ -56,7 +56,7 @@ final class ResultSnapshotStorageTest extends TestCase
         yield 'assignment history names another slug' => ['mutation', ['history_events', 0, 'slug_snapshot'], 'unrelated-slug'];
         yield 'assignment claims it assigned to an inactive state' => ['mutation', ['after', 'state', 'status'], 'INACTIVE'];
         yield 'current adoption begins with a live Binding' => [
-            'adoption', ['before'], ContractFixtures::binding(ContractFixtures::identity(4), 400, 'existing', 500, BindingStatusEnum::ACTIVE, 0),
+            'adoption', ['before'], ContractFixtures::binding(ContractFixtures::identity(4), 400, 'existing', 500, BindingStatusEnum::Active, 0),
         ];
         yield 'alias transfer changes the target current claim' => [
             'alias-transfer', ['target_result', 'after', 'state', 'current_slug'], 'unrelated-current', ['target_result', 'after', 'current_claim', 'slug'],

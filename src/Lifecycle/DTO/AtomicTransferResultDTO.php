@@ -33,7 +33,7 @@ final readonly class AtomicTransferResultDTO implements JsonSerializable
         public int $targetRevision,
         public array $historyEvents,
     ) {
-        if ($operationType !== OperationTypeEnum::ATOMIC_TRANSFER) {
+        if ($operationType !== OperationTypeEnum::AtomicTransfer) {
             throw new SlugInvalidArgumentException('Transfer result requires ATOMIC_TRANSFER.');
         }
         if ($operationKey !== null && preg_match('/\A[a-f0-9]{32}\z/', $operationKey) !== 1) {
@@ -52,13 +52,13 @@ final readonly class AtomicTransferResultDTO implements JsonSerializable
             throw new SlugInvalidArgumentException('The transferred claim must belong to the target Binding.');
         }
         self::participantHistory($historyEvents, [$sourceResult->after->id, $targetResult->after->id], 'historyEvents');
-        $transfersCurrent = $transferredClaim->role === RegistryRoleEnum::CURRENT_CANONICAL;
+        $transfersCurrent = $transferredClaim->role === RegistryRoleEnum::CurrentCanonical;
         self::assertParticipantStates($sourceResult, $targetResult, $transferredClaim, $transfersCurrent);
         if ($transfersCurrent !== ($sourceReplacementResult !== null)) {
             throw new SlugInvalidArgumentException('Current transfers require a source replacement result.');
         }
         self::assertCompleteTransferHistory($sourceResult, $targetResult, $historyEvents, $transferredClaim);
-        if ($sourceReplacementResult !== null && $sourceReplacementResult->operationType !== OperationTypeEnum::ATOMIC_TRANSFER) {
+        if ($sourceReplacementResult !== null && $sourceReplacementResult->operationType !== OperationTypeEnum::AtomicTransfer) {
             throw new SlugInvalidArgumentException('Transfer replacement must use ATOMIC_TRANSFER.');
         }
         if ($sourceReplacementResult !== null && ($sourceReplacementResult->operationKey !== $operationKey || $sourceReplacementResult->replayed !== $replayed)) {
@@ -163,8 +163,8 @@ final readonly class AtomicTransferResultDTO implements JsonSerializable
 
         $valid = $transfersCurrent
             ? $sourceBefore->currentClaim->slug->value === $transferred->slug->value
-                && $targetBefore->state->status === BindingStatusEnum::RELEASED
-                && $target->after->state->status === BindingStatusEnum::ACTIVE
+                && $targetBefore->state->status === BindingStatusEnum::Released
+                && $target->after->state->status === BindingStatusEnum::Active
                 && $transferred->matches($target->after->currentClaim)
             : $sourceBefore->currentClaim->matches($source->after->currentClaim)
                 && $targetBefore->state->status === $target->after->state->status
@@ -189,7 +189,7 @@ final readonly class AtomicTransferResultDTO implements JsonSerializable
             throw new SlugInvalidArgumentException('Transfer history must contain complete source and target evidence.');
         }
 
-        $sourceCount = $transferredClaim->role === RegistryRoleEnum::CURRENT_CANONICAL ? 2 : 1;
+        $sourceCount = $transferredClaim->role === RegistryRoleEnum::CurrentCanonical ? 2 : 1;
         if (count($sourceEvents) !== $sourceCount || count($targetEvents) !== 1) {
             throw new SlugInvalidArgumentException('Transfer must contain its replacement evidence where applicable, one source out event, and one target in event.');
         }
@@ -217,7 +217,7 @@ final readonly class AtomicTransferResultDTO implements JsonSerializable
         SlugMutationResultDTO $replacement,
         RegistryClaimDTO $transferredClaim,
     ): void {
-        if ($sourceResult->after->state->status === BindingStatusEnum::RELEASED) {
+        if ($sourceResult->after->state->status === BindingStatusEnum::Released) {
             throw new SlugInvalidArgumentException('Current transfer source result cannot be RELEASED after replacement.');
         }
         if ($replacement->revision !== $sourceResult->revision) {

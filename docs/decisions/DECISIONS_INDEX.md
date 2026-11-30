@@ -6,7 +6,7 @@ It is a discovery registry only. It is not a Decision Record, does not duplicate
 
 ## Current State
 
-The active decisions cover profile compatibility and generated candidates, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations, owned rollback confirmation, Unicode NFC closure, and verification of distributed releases.
+The active decisions cover profile compatibility and generated candidates, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations, owned rollback confirmation, Unicode NFC closure, public enum case naming, package transaction coordination alongside Stable Persistence, and verification of distributed releases.
 
 ## Registered Decisions
 
@@ -25,3 +25,5 @@ The active decisions cover profile compatibility and generated candidates, share
 | `DEC-011` | PDO Autocommit Admission | `ACTIVE` | `/` — Persisted operation admission and Host transaction ownership | [DEC-011_PDO_AUTOCOMMIT_ADMISSION.md](DEC-011_PDO_AUTOCOMMIT_ADMISSION.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 12 | — | — |
 | `DEC-012` | Owned Rollback Confirmation | `ACTIVE` | `/` — Outcome of explicit rollback requests in package-owned transactions | [DEC-012_OWNED_ROLLBACK_CONFIRMATION.md](DEC-012_OWNED_ROLLBACK_CONFIRMATION.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 11.3, 12 | — | — |
 | `DEC-013` | Stable Persistence for Management Pagination | `ACTIVE` | `/` — Shared management pagination dependency | [DEC-013_PERSISTENCE_STABLE_PAGINATION.md](DEC-013_PERSISTENCE_STABLE_PAGINATION.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 | `DEC-010` | — |
+| `DEC-014` | PascalCase Public Enum Cases | `ACTIVE` | `/` — Case names of the public enums | [DEC-014_PASCALCASE_ENUM_CASES.md](DEC-014_PASCALCASE_ENUM_CASES.md) | `SLUG_PACKAGE_REFERENCE.md` §6.3 | — | — |
+| `DEC-015` | Package Transaction Coordination with Stable Persistence | `ACTIVE` | `/` — Local transaction, savepoint, and matched-update mechanisms alongside Stable Persistence | [DEC-015_PACKAGE_TRANSACTION_COORDINATION.md](DEC-015_PACKAGE_TRANSACTION_COORDINATION.md) | `SLUG_PACKAGE_REFERENCE.md` §9 | — | — |

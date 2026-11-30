@@ -115,11 +115,11 @@ final class ResultSnapshotDecoder
             $history,
         );
         if (in_array($operation, [
-            OperationTypeEnum::TRANSITION_SCOPE,
-            OperationTypeEnum::ADOPT_CURRENT,
-            OperationTypeEnum::ADOPT_HISTORICAL,
-            OperationTypeEnum::ADOPT_ALIAS,
-        ], true) || ($operation === OperationTypeEnum::ATOMIC_TRANSFER && ! $allowNestedTransfer)) {
+            OperationTypeEnum::TransitionScope,
+            OperationTypeEnum::AdoptCurrent,
+            OperationTypeEnum::AdoptHistorical,
+            OperationTypeEnum::AdoptAlias,
+        ], true) || ($operation === OperationTypeEnum::AtomicTransfer && ! $allowNestedTransfer)) {
             self::fail('Aggregate operation cannot use the mutation result type.');
         }
 
@@ -143,7 +143,7 @@ final class ResultSnapshotDecoder
         $sourceProfile = self::profile($sourceAfter->identity->scopeProfile, $profiles);
         $targetProfile = self::profile($targetAfter->identity->scopeProfile, $profiles);
         $operation = self::operation($result['operation_type'], 'transition.operation_type');
-        if ($operation !== OperationTypeEnum::TRANSITION_SCOPE) {
+        if ($operation !== OperationTypeEnum::TransitionScope) {
             self::fail('Transition result has an invalid operation type.');
         }
         return new ScopeTransitionResultDTO(
@@ -187,7 +187,7 @@ final class ResultSnapshotDecoder
             ? null
             : self::decodeMutation(self::object($result['source_replacement_result'], 'transfer.source_replacement_result'), $profiles, true);
         $operation = self::operation($result['operation_type'], 'transfer.operation_type');
-        if ($operation !== OperationTypeEnum::ATOMIC_TRANSFER) {
+        if ($operation !== OperationTypeEnum::AtomicTransfer) {
             self::fail('Transfer result has an invalid operation type.');
         }
         return new AtomicTransferResultDTO(
@@ -214,9 +214,9 @@ final class ResultSnapshotDecoder
         $profile = self::profile($after->identity->scopeProfile, $profiles);
         $operation = self::operation($result['operation_type'], 'adoption.operation_type');
         if (! in_array($operation, [
-            OperationTypeEnum::ADOPT_CURRENT,
-            OperationTypeEnum::ADOPT_HISTORICAL,
-            OperationTypeEnum::ADOPT_ALIAS,
+            OperationTypeEnum::AdoptCurrent,
+            OperationTypeEnum::AdoptHistorical,
+            OperationTypeEnum::AdoptAlias,
         ], true)) {
             self::fail('Adoption result has an invalid operation type.');
         }

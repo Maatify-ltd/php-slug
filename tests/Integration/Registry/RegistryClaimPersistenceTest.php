@@ -125,7 +125,7 @@ final class RegistryClaimPersistenceTest extends MySqlIntegrationTestCase
             new ScopeProfileRequestDTO(new SlugScope('new-scope', null, null), new SlugProfileKey('ascii-v1')),
             'free',
         ));
-        self::assertSame(AvailabilityStatusEnum::AVAILABLE, $available->status);
+        self::assertSame(AvailabilityStatusEnum::Available, $available->status);
         self::assertTrue($available->advisory);
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_scopes WHERE namespace = :namespace', ['namespace' => 'new-scope']));
 
@@ -136,10 +136,10 @@ final class RegistryClaimPersistenceTest extends MySqlIntegrationTestCase
         $reserved = $checker->check(new AvailabilityCriteria($scopeProfile, 'reserved'));
         $invalid = $checker->check(new AvailabilityCriteria($scopeProfile, 'not valid'));
 
-        self::assertSame(AvailabilityStatusEnum::OWNED_BY_SAME_BINDING, $same->status);
-        self::assertSame(AvailabilityStatusEnum::OWNED_BY_OTHER_BINDING, $other->status);
-        self::assertSame(AvailabilityStatusEnum::RESERVED, $reserved->status);
-        self::assertSame(AvailabilityStatusEnum::INVALID, $invalid->status);
+        self::assertSame(AvailabilityStatusEnum::OwnedBySameBinding, $same->status);
+        self::assertSame(AvailabilityStatusEnum::OwnedByOtherBinding, $other->status);
+        self::assertSame(AvailabilityStatusEnum::Reserved, $reserved->status);
+        self::assertSame(AvailabilityStatusEnum::Invalid, $invalid->status);
         self::assertNotNull($same->owner);
         self::assertSame($owner->binding->id, $same->owner->id);
         self::assertNull($reserved->owner);
@@ -244,11 +244,11 @@ final class RegistryClaimPersistenceTest extends MySqlIntegrationTestCase
         $result = $this->coordinator($this->pdo)->claimExact($this->identity('corrupt-role', 'owner'), 'role-slug');
         $statement = $this->pdo->prepare('UPDATE maa_slug_registry SET claim_role = :role WHERE id = :claim_id');
         self::assertNotFalse($statement);
-        $statement->execute(['role' => RegistryRoleEnum::HISTORICAL_CANONICAL->value, 'claim_id' => $result->claim->id]);
+        $statement->execute(['role' => RegistryRoleEnum::HistoricalCanonical->value, 'claim_id' => $result->claim->id]);
 
         $this->expectInvariantFailure($this->identity('corrupt-role', 'owner'));
 
-        self::assertSame(RegistryRoleEnum::HISTORICAL_CANONICAL->value, $this->scalarString('SELECT claim_role FROM maa_slug_registry WHERE id = :claim_id', ['claim_id' => $result->claim->id]));
+        self::assertSame(RegistryRoleEnum::HistoricalCanonical->value, $this->scalarString('SELECT claim_role FROM maa_slug_registry WHERE id = :claim_id', ['claim_id' => $result->claim->id]));
         self::assertSame($result->claim->id, $this->scalarInt('SELECT current_registry_id FROM maa_slug_bindings WHERE id = :binding_id', ['binding_id' => $result->binding->id]));
     }
 
@@ -335,7 +335,7 @@ final class RegistryClaimPersistenceTest extends MySqlIntegrationTestCase
                 'scope_id' => $scopeId,
                 'binding_id' => $bindingId,
                 'slug' => $slug,
-                'claim_role' => RegistryRoleEnum::CURRENT_CANONICAL->value,
+                'claim_role' => RegistryRoleEnum::CurrentCanonical->value,
                 'claimed_at' => $timestamp,
                 'updated_at' => $timestamp,
             ]);
