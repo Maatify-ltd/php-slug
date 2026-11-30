@@ -76,8 +76,8 @@ final class PdoSchemaInstallTest extends MySqlIntegrationTestCase
     {
         $this->dropSchemaForUpgradeProof();
         $installer = new PdoSchemaInstaller($this->pdo);
-        $installer->installSql($this->readSchemaAsset('001_slug_rc1.sql'));
-        $installer->installSql($this->readSchemaAsset('002_operational_reporting_indexes.sql'));
+        $installer->installSql($this->readPublishedRc2SchemaAsset('001_slug_rc1.sql'));
+        $installer->installSql($this->readPublishedRc2SchemaAsset('002_operational_reporting_indexes.sql'));
         $this->seedPublishedRegistry();
         $before = $this->readRows('SELECT * FROM maa_slug_registry ORDER BY id');
         self::assertCount(3, $before);
@@ -401,6 +401,26 @@ SQL;
     {
         $sql = file_get_contents(dirname(__DIR__, 3) . '/schema/mysql/' . $asset);
         self::assertIsString($sql);
+
+        return $sql;
+    }
+
+    /**
+     * Reads a schema asset exactly as published in `1.0.0-rc.2`.
+     *
+     * The fixtures are byte copies of the tagged release files. Their hashes are
+     * pinned so that an edit to a fixture cannot silently change the upgrade baseline.
+     */
+    private function readPublishedRc2SchemaAsset(string $asset): string
+    {
+        $published = [
+            '001_slug_rc1.sql' => 'b1b2f7738f619b7fcc6374ee44b4db0e2b9bb08b92cb7bb81e91c6b0ed3bf999',
+            '002_operational_reporting_indexes.sql' => 'a9701a9c1246c969fe5df7339bcc3ce774b56dc49ce75b94413ea64ff12353f9',
+        ];
+        self::assertArrayHasKey($asset, $published);
+        $sql = file_get_contents(dirname(__DIR__, 2) . '/Fixtures/Schema/v1.0.0-rc.2/' . $asset);
+        self::assertIsString($sql);
+        self::assertSame($published[$asset], hash('sha256', $sql), $asset . ' must match the published 1.0.0-rc.2 bytes.');
 
         return $sql;
     }
