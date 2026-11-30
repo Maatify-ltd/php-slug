@@ -32,11 +32,39 @@ php_runtime() {
     php tools/ci/verify-php-runtime.php "$1"
 }
 
+# Records the resolved shared Persistence release and rejects one outside Stable Major 1.
+record_persistence_resolution() {
+    php -r '
+        $installed = json_decode((string) file_get_contents("vendor/composer/installed.json"), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($installed["packages"] ?? [] as $package) {
+            if (($package["name"] ?? null) !== "maatify/php-persistence") {
+                continue;
+            }
+            $version = (string) ($package["version_normalized"] ?? "");
+            printf(
+                "PERSISTENCE_RESOLVED=%s source=%s dist=%s installation-source=%s\n",
+                $package["version"] ?? "unknown",
+                $package["source"]["reference"] ?? "none",
+                $package["dist"]["reference"] ?? "none",
+                $package["installation-source"] ?? "unknown",
+            );
+            if (preg_match("/\\A1\\.\\d+\\.\\d+\\.\\d+\\z/", $version) !== 1) {
+                fwrite(STDERR, "maatify/php-persistence must resolve to a Stable 1.x release.\n");
+                exit(1);
+            }
+            exit(0);
+        }
+        fwrite(STDERR, "maatify/php-persistence is not installed.\n");
+        exit(1);
+    '
+}
+
 latest_dependencies() {
     require_command composer
     composer_policy
     composer validate --strict
     composer update --no-interaction --prefer-dist --no-progress
+    record_persistence_resolution
     composer dump-autoload --optimize --strict-psr
     composer check-platform-reqs
     composer check:php-constraint
@@ -47,6 +75,7 @@ lowest_dependencies() {
     composer_policy
     composer validate --strict
     composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
+    record_persistence_resolution
     composer dump-autoload --optimize --strict-psr
     composer check-platform-reqs
     composer check:php-constraint
