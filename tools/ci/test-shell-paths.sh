@@ -122,10 +122,13 @@ for mode in active inactive; do
             if [[ "$tmp_mode" == relative ]]; then
                 tmp_value="$relative_tmp"
             fi
-            assert_command "direct-active mode=$mode invocation=$invocation TMPDIR=$tmp_mode" 'Release Artifact Verification active regression passed (' \
-                bash "${script_prefix}tools/ci/test-release-artifact-active.sh"
-            assert_command "direct-inactive mode=$mode invocation=$invocation TMPDIR=$tmp_mode" 'Release Artifact Verification inactive regression passed (' \
-                bash "${script_prefix}tools/ci/test-release-artifact-inactive.sh"
+            # The regression suites build their own fixtures, so one checkout covers them.
+            if [[ "$mode" == active ]]; then
+                assert_command "direct-active invocation=$invocation TMPDIR=$tmp_mode" 'Release Artifact Verification active regression passed (' \
+                    bash "${script_prefix}tools/ci/test-release-artifact-active.sh"
+                assert_command "direct-inactive invocation=$invocation TMPDIR=$tmp_mode" 'Release Artifact Verification inactive regression passed (' \
+                    bash "${script_prefix}tools/ci/test-release-artifact-inactive.sh"
+            fi
             assert_command "direct-archive mode=$mode invocation=$invocation TMPDIR=$tmp_mode" "$artifact_marker" \
                 bash "${script_prefix}tools/ci/verify-release-artifact.sh" "$sha" "$target"
         done

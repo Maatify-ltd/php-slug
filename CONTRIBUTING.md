@@ -221,7 +221,7 @@ with absolute/relative `TMPDIR` and nonempty `CDPATH`. It runs these commands on
 disposable fixtures: one with an active release target and one with no target. Both
 use the test-owned release documents in `tools/ci/release-artifact-fixture.sh`, which
 the archive regression suites also use, so the result does not depend on this
-checkout's live release documents. All 56 cases use paths with spaces and reject
+checkout's live release documents. All 48 cases use paths with spaces and reject
 Composer temporary-directory diagnostics even when the command exits zero.
 Working-tree shell edits are applied only to the disposable fixtures. The real
 source index and working tree are left untouched. CI runs the same command.
