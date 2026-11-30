@@ -23,6 +23,7 @@ use Maatify\Slug\Canonicalization\ValueObject\Slug;
 use Maatify\Slug\Canonicalization\ValueObject\SlugProfileKey;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoCapabilityGuard;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoDuplicateClassifier;
+use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoInsertedRowIdentity;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoRowHydrator;
 use Maatify\Slug\Lifecycle\Repository\Registry\RegistryBindingRecord;
 use Maatify\Slug\Lifecycle\Repository\Registry\RegistryClaimRecord;
@@ -406,10 +407,12 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
             throw $exception;
         }
 
-        $id = filter_var($this->pdo->lastInsertId(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) {
-            throw new SlugPersistenceInvariantException('Registry claim insert did not return a valid id.');
-        }
+        $id = PdoInsertedRowIdentity::require(
+            $this->pdo,
+            'maa_slug_registry',
+            ['scope_id' => $scopeId, 'binding_id' => $bindingId, 'slug' => $slug->value],
+            'Registry claim insert did not return a valid id.',
+        );
         $this->lockProjection->insertClaimKeys($scopeId, $bindingId, $slug->value, $id);
 
         // The write flow already holds the Scope, Binding, and inserted Registry

@@ -20,6 +20,7 @@ use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoCapabilityGuard;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoRowHydrator;
 use Maatify\Slug\Canonicalization\Service\SlugProfileRegistryInterface;
 use Maatify\Slug\Lifecycle\ValueObject\SlugScope;
+use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoInsertedRowIdentity;
 
 /** Internal append-only history persistence used by lifecycle components. */
 final readonly class PdoHistoryRepository implements HistoryRepositoryInterface
@@ -109,10 +110,12 @@ final readonly class PdoHistoryRepository implements HistoryRepositoryInterface
             'occurred_at' => $event->occurredAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'),
             'original_occurred_at' => $event->originalOccurredAt?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'),
         ]);
-        $id = filter_var($this->pdo->lastInsertId(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) {
-            throw new SlugPersistenceInvariantException('History append did not return a valid id.');
-        }
+        $id = PdoInsertedRowIdentity::require(
+            $this->pdo,
+            'maa_slug_history',
+            ['binding_id' => $event->bindingId, 'sequence_no' => $event->sequenceNo],
+            'History append did not return a valid id.',
+        );
         $stored = $this->findById($id, true);
         if ($stored === null) {
             throw new SlugPersistenceInvariantException('Appended History row cannot be read back.');

@@ -17,6 +17,7 @@ The format follows Keep a Changelog conventions and Semantic Versioning.
 
 ### Fixed
 
+- Confirm that the identity returned after each operation, Registry claim, and History insert names the row that statement inserted. A foreign or invalid identity now fails with `SlugPersistenceInvariantException` and leaves no partial lifecycle write, instead of linking or returning another row.
 - Validate the identity returned by the installed-schema probe as a positive integer and bind it to the probe's own row before using it as constraint and lock evidence. An invalid, out-of-range, or foreign identity now fails the compatibility check instead of using another row.
 - Identify the violated unique key of a duplicate-key error from the trailing key clause of the MySQL or MariaDB message instead of any text in it, so a duplicated value that contains another key name no longer selects that key.
 - Matched same-Binding lifecycle claims using Registry collation equality across changes, aliases, restoration, release, transfers and their replacements, preserving stored slug bytes, no-op behavior, and Host transaction ownership.
