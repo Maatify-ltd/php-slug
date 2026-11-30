@@ -477,8 +477,9 @@ final class PerCs31Verifier
     /**
      * Rejects enum case names that are not PascalCase, as PER-CS 3.1 §9 requires.
      *
-     * Each word starts with an uppercase letter followed by at least one lowercase
-     * letter or digit, so `ACTIVE`, `Active_Alias`, and `activeAlias` are rejected.
+     * The name starts with an uppercase letter, has no underscores, and, unless it is a
+     * single letter, contains a lowercase letter. `Active`, `AToB`, and `A` pass, while
+     * `ACTIVE`, `Active_Alias`, and `activeAlias` are rejected.
      *
      * @param list<array{0:int,1:string,2:int}|string> $tokens
      */
@@ -514,8 +515,9 @@ final class PerCs31Verifier
                 continue;
             }
 
-            if (preg_match('/^(?:[A-Z][a-z0-9]+)+$/D', $tokens[$name][1]) !== 1) {
-                $this->error($file, $tokens[$name][2], sprintf('enum case "%s" MUST use PascalCase', $tokens[$name][1]));
+            $case = $tokens[$name][1];
+            if (preg_match('/^[A-Z][A-Za-z0-9]*$/D', $case) !== 1 || (strlen($case) > 1 && preg_match('/[a-z]/', $case) !== 1)) {
+                $this->error($file, $tokens[$name][2], sprintf('enum case "%s" MUST use PascalCase', $case));
             }
         }
     }
@@ -596,18 +598,16 @@ final class PerCs31Verifier
     {
         $token = $tokens[$index];
 
-        if (is_string($token)) {
-            if (in_array($token, ['.', '/', '%', '<', '>', '^'], true)) {
-                return true;
-            }
-
-            if (!in_array($token, ['+', '-', '*', '&'], true)) {
-                return false;
-            }
-
+        // `+`, `-`, `*`, and `&` are binary only after an operand; otherwise they are
+        // a sign, a spread, or a reference.
+        if ($this->isAmpersand($token) || (is_string($token) && in_array($token, ['+', '-', '*'], true))) {
             $previous = $this->previousMeaningful($tokens, $index);
 
             return $previous !== null && $this->endsOperand($tokens[$previous]);
+        }
+
+        if (is_string($token)) {
+            return in_array($token, ['.', '/', '%', '<', '>', '^'], true);
         }
 
         $operators = [
@@ -622,6 +622,23 @@ final class PerCs31Verifier
         }
 
         return in_array($token[0], $operators, true);
+    }
+
+    /**
+     * Reports whether a token is `&`, which PHP 8.1 and later tokenize by what follows it.
+     *
+     * @param array{0:int,1:string,2:int}|string $token
+     */
+    private function isAmpersand(array|string $token): bool
+    {
+        if ($token === '&') {
+            return true;
+        }
+
+        return is_array($token) && (
+            (defined('T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG') && $token[0] === constant('T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG'))
+            || (defined('T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG') && $token[0] === constant('T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG'))
+        );
     }
 
     /** @param array{0:int,1:string,2:int}|string $token */
@@ -687,6 +704,10 @@ final class PerCs31Verifier
     /** @param array{0:int,1:string,2:int}|string $token */
     private function isContinuationStart(array|string $token): bool
     {
+        if ($this->isAmpersand($token)) {
+            return true;
+        }
+
         if (is_string($token)) {
             return in_array($token, [')', ']', '}', '.', '+', '-', '*', '/', '%', '?', ':', '<', '>', '|', '&', '^'], true);
         }

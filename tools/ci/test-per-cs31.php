@@ -305,10 +305,18 @@ enum Sample {
     case currentCanonical;
 }
 PHP],
-    'reject enum single-letter case' => [false, <<<'PHP'
+    'enum single-letter words pass' => [true, <<<'PHP'
 <?php
 enum Sample {
     case A;
+    case AToB;
+    case XAxis;
+}
+PHP],
+    'reject enum upper-case acronym case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case HTTP2;
 }
 PHP],
     'switch case inside enum method is not an enum case' => [true, <<<'PHP'
@@ -355,6 +363,11 @@ PHP],
     'nested continuation in ternary branch pass' => [true, "<?php\n\$valid = \$ready\n    ? \$first\n        && \$second\n    : \$third;\n"],
     'nested continuation in match arm pass' => [true, "<?php\n\$valid = match (\$type) {\n    Kind::First\n        => \$first\n        && \$second,\n    default => false,\n};\n"],
     'unary minus and reference at line start pass' => [true, "<?php\n\$values = [\n    -1,\n    &\$reference,\n];\n"],
+    'references after keywords and openers pass' => [true, "<?php\nfunction &read(array &\$items): array\n{\n    foreach (\$items as &\$item) {\n        \$item = &\$items;\n    }\n\n    return \$items;\n}\n"],
+    'bitwise and at end of line rejected' => [false, "<?php\n\$mask = \$flags &\n    \$allowed;\n"],
+    'bitwise and over-indented rejected' => [false, "<?php\n\$mask = \$flags\n        & \$allowed;\n"],
+    'continuation after bitwise and line pass' => [true, "<?php\n\$mask = \$flags\n    & \$allowed\n    | \$extra;\n"],
+    'continuation after bitwise and line with addition pass' => [true, "<?php\n\$total = \$base\n    & \$mask\n    + \$offset;\n"],
     'single multiline array argument pass' => [true, "<?php\nconsume([\n    1,\n]);\n"],
     'single multiline closure argument pass' => [true, "<?php\nconsume(function (): void {\n});\n"],
     'reject split scalar argument list first inline' => [false, "<?php\nconsume(\$first,\n    \$second);\n"],
