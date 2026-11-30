@@ -361,14 +361,30 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
             if ($insert === false) {
                 throw new SlugRuntimeCompatibilityException('Package schema is not writable with native prepares.');
             }
-            $insert->execute(['namespace' => $namespace, 'created_at' => $now, 'updated_at' => $now]);
-            $scopeId = (int) $this->pdo->lastInsertId();
-            if ($scopeId < 1) {
-                throw new SlugRuntimeCompatibilityException('Package schema did not return a scope identity.');
+            if (! $insert->execute(['namespace' => $namespace, 'created_at' => $now, 'updated_at' => $now])) {
+                throw new SlugRuntimeCompatibilityException('Package schema is not writable with native prepares.');
+            }
+            // Validate the reported identity before use and bind it to the probe's own namespace,
+            // so an invalid, out-of-range, or foreign identity cannot supply the evidence.
+            $scopeId = filter_var($this->pdo->lastInsertId(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $identity = $scopeId === false ? false : $this->pdo->prepare(
+                'SELECT id FROM maa_slug_scopes WHERE id = :id AND namespace = :namespace',
+            );
+            if (
+                $scopeId === false
+                || $identity === false
+                || ! $identity->execute(['id' => $scopeId, 'namespace' => $namespace])
+                || self::fetchColumnAndClose($identity) !== (string) $scopeId
+            ) {
+                throw new SlugRuntimeCompatibilityException('Package schema did not return a valid scope identity.');
             }
 
-            $lock = $this->pdo->prepare('SELECT id FROM maa_slug_scopes WHERE id = :id FOR UPDATE');
-            if ($lock === false || ! $lock->execute(['id' => $scopeId]) || self::fetchColumnAndClose($lock) !== (string) $scopeId) {
+            $lock = $this->pdo->prepare('SELECT id FROM maa_slug_scopes WHERE id = :id AND namespace = :namespace FOR UPDATE');
+            if (
+                $lock === false
+                || ! $lock->execute(['id' => $scopeId, 'namespace' => $namespace])
+                || self::fetchColumnAndClose($lock) !== (string) $scopeId
+            ) {
                 throw new SlugRuntimeCompatibilityException('Package row-lock semantics are unavailable.');
             }
 

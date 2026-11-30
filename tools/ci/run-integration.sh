@@ -220,7 +220,8 @@ run_workflow() {
                 tests/System/Resolution/PersistenceContractSystemTest.php \
                 tests/System/Transactions/PublicTransactionBoundarySystemTest.php \
                 tests/Integration/Persistence/Transactions/PdoOwnedRollbackConfirmationTest.php \
-                tests/Integration/Persistence/Support/PdoDuplicateClassificationTest.php
+                tests/Integration/Persistence/Support/PdoDuplicateClassificationTest.php \
+                tests/Integration/Persistence/Support/PdoSchemaProbeIdentityTest.php
             ;;
         consumer)
             php tests/Consumer/run.php
