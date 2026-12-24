@@ -381,6 +381,9 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
             }
             $rejected = PdoDuplicateClassifier::matches($exception, 'maa_slug_registry_lock_keys', 'PRIMARY');
             $failure = $exception;
+        } catch (Throwable $throwable) {
+            // A wrapped statement can write the row and then throw its own exception type.
+            $failure = $throwable;
         }
 
         try {
@@ -400,7 +403,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         if ($rejected) {
             return;
         }
-        if ($failure !== null && self::isTransactionFailure($failure)) {
+        if ($failure !== null && (! $failure instanceof PDOException || self::isTransactionFailure($failure))) {
             throw $failure;
         }
         throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.', 0, $failure);

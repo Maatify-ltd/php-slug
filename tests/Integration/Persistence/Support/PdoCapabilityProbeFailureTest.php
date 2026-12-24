@@ -23,6 +23,7 @@ use PDO;
 use PDOException;
 use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 /** Verifies what the first mutation leaves behind and reports when its write probe fails on a real server. */
 final class PdoCapabilityProbeFailureTest extends MySqlIntegrationTestCase
@@ -79,6 +80,47 @@ final class PdoCapabilityProbeFailureTest extends MySqlIntegrationTestCase
         $this->assign($pdo);
         $pdo->commit();
         self::assertSame(1, $this->rowCount('maa_slug_bindings'));
+    }
+
+    #[DataProvider('cleanupOutcomes')]
+    public function testAProbeThatWritesAndThenThrowsCannotBeCommitted(bool $cleanupFails): void
+    {
+        $pdo = $this->faultConnection();
+        $pdo->acceptDuplicate = true;
+        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ThrowingProbeStatement::class, []]);
+        if ($cleanupFails) {
+            $pdo->failingCommand = 'ROLLBACK TO SAVEPOINT maa_slug_cap_duplicate_';
+        }
+        $before = $this->projection();
+        $pdo->beginTransaction();
+        $pdo->exec('INSERT INTO capability_deadlock_ballast (id) VALUES (1)');
+        $failure = null;
+        try {
+            $this->assign($pdo);
+        } catch (RuntimeException $exception) {
+            $failure = $exception;
+        }
+
+        self::assertSame(1, $pdo->acceptedInserts, 'The fault must write a real row.');
+        self::assertTrue($pdo->inTransaction());
+        if ($cleanupFails) {
+            self::assertInstanceOf(SlugTransactionParticipationException::class, $failure);
+            $failure = $failure->getPrevious();
+            $pdo->rollBack();
+        } else {
+            $pdo->commit();
+        }
+        self::assertInstanceOf(RuntimeException::class, $failure);
+        self::assertSame('Injected after the write.', $failure->getMessage());
+        self::assertSame($before, $this->projection());
+        self::assertSame($cleanupFails ? 0 : 1, $this->rowCount('capability_deadlock_ballast'));
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function cleanupOutcomes(): iterable
+    {
+        yield 'confirmed cleanup' => [false];
+        yield 'unconfirmed cleanup' => [true];
     }
 
     public function testAnUnconfirmedHostProbeCleanupIsReported(): void
@@ -245,6 +287,23 @@ final class PdoCapabilityProbeFailureTest extends MySqlIntegrationTestCase
         $this->faultConnections[] = $pdo;
 
         return $pdo;
+    }
+}
+
+/** Executes the Host probe insert on the server and then fails as an interceptor would. */
+final class ThrowingProbeStatement extends PDOStatement
+{
+    protected function __construct() {}
+
+    /** @param array<array-key, mixed>|null $params */
+    public function execute(?array $params = null): bool
+    {
+        $executed = parent::execute($params);
+        if (str_starts_with($this->queryString, 'INSERT INTO maa_slug_registry_lock_keys (id,')) {
+            throw new RuntimeException('Injected after the write.');
+        }
+
+        return $executed;
     }
 }
 

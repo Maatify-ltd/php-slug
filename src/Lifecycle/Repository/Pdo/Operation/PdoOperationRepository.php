@@ -82,10 +82,10 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
                 if ($existing !== null) {
                     $operation = $this->operationFromRow($existing);
                     // A caller that could not see the operation proposed a new key, so keep the stored one.
-                    $this->assertReservationMatches($operation, $participants, $visible ? $operationKey : $operation->operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion);
+                    $stored = $this->assertReservationMatches($operation, $participants, $visible ? $operationKey : $operation->operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion);
                     $this->assertCommittedReplayEvidence($operation);
 
-                    return new OperationReservation($operation, false, $participants);
+                    return new OperationReservation($operation, false, $stored);
                 }
             }
 
@@ -124,10 +124,12 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
         if ($result instanceof OperationRecord) {
             // The caller could not see this operation and proposed a new key. The participant
             // key, fingerprint, and participants identify the request, so keep the stored key.
-            $this->assertReservationMatches($result, $participants, $result->operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion);
+            $stored = $this->transactions->run(
+                fn(): array => $this->assertReservationMatches($result, $participants, $result->operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion),
+            );
             $this->assertCommittedReplayEvidence($result);
 
-            return new OperationReservation($result, false, $participants);
+            return new OperationReservation($result, false, $stored);
         }
         return $result;
     }
@@ -249,27 +251,41 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
         }
     }
 
-    /** @param list<OperationParticipant> $participants */
-    private function assertReservationMatches(OperationRecord $operation, array $participants, string $operationKey, OperationTypeEnum $operationType, string $requestFingerprint, string $resultType, int $resultSchemaVersion): void
+    /**
+     * Requires the stored operation and its complete current participant set to match the request.
+     *
+     * @param list<OperationParticipant> $participants
+     * @return list<OperationParticipant> The stored participants.
+     */
+    private function assertReservationMatches(OperationRecord $operation, array $participants, string $operationKey, OperationTypeEnum $operationType, string $requestFingerprint, string $resultType, int $resultSchemaVersion): array
     {
         if ($operation->operationKey !== $operationKey || $operation->operationType !== $operationType || $operation->requestFingerprint !== $requestFingerprint || $operation->resultType !== $resultType || $operation->resultSchemaVersion !== $resultSchemaVersion) {
             throw new SlugIdempotencyConflictException('Idempotency evidence does not match the requested operation.');
         }
 
-        // Each current read uses the full unique key and locks one row. A locking read by operation id
-        // would also lock the gap where other Scopes insert their next participant.
+        // Requiring each expected row by its full unique key first keeps a mismatch from reading an absent range.
+        $rowId = null;
         foreach ($participants as $participant) {
-            if (! $this->lockParticipant($operation->id, $participant)) {
+            $rowId = $this->lockParticipant($operation->id, $participant);
+            if ($rowId === null) {
                 throw new SlugIdempotencyConflictException('Idempotency participants do not match the requested operation.');
             }
         }
-        $existingParticipants = $this->participantsForOperation($operation->id);
-        $expected = array_map(static fn(OperationParticipant $participant): string => $participant->role . ':' . $participant->bindingId . ':' . $participant->idempotencyKey, $participants);
-        $actual = array_map(static fn(OperationParticipant $participant): string => $participant->role . ':' . $participant->bindingId . ':' . $participant->idempotencyKey, $existingParticipants);
-        // An older snapshot can hide the matched rows, but a visible extra participant is a mismatch.
-        if (array_diff($actual, $expected) !== []) {
+        if ($rowId === null) {
+            throw new SlugPersistenceInvariantException('Operation reservation metadata is invalid.');
+        }
+
+        $stored = $this->currentParticipants($operation->id, $rowId, $participants[count($participants) - 1]->role);
+        $describe = static fn(OperationParticipant $participant): string => $participant->role . ':' . $participant->bindingId . ':' . $participant->idempotencyKey;
+        $expected = array_map($describe, $participants);
+        $actual = array_map($describe, $stored);
+        sort($expected);
+        sort($actual);
+        if ($expected !== $actual) {
             throw new SlugIdempotencyConflictException('Idempotency participants do not match the requested operation.');
         }
+
+        return $stored;
     }
 
     /** Requires complete committed evidence before an idempotent replay is returned. */
@@ -456,12 +472,12 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
         return $row === null ? null : $this->operationFromRow($row);
     }
 
-    /** Locks the participant row and reports whether it belongs to the operation in the expected role. */
-    private function lockParticipant(int $operationId, OperationParticipant $participant): bool
+    /** Locks the participant row and returns its id if it belongs to the operation in the expected role. */
+    private function lockParticipant(int $operationId, OperationParticipant $participant): ?int
     {
         $statement = $this->pdo->prepare(
-            'SELECT operation_id, participant_role FROM maa_slug_operation_bindings '
-            . 'WHERE binding_id = :binding_id AND idempotency_key = :idempotency_key LOCK IN SHARE MODE',
+            'SELECT id, operation_id, participant_role FROM maa_slug_operation_bindings '
+            . 'WHERE binding_id = :binding_id AND idempotency_key = :idempotency_key FOR UPDATE',
         );
         if ($statement === false) {
             throw new SlugPersistenceInvariantException('Unable to prepare the operation participant lock.');
@@ -474,27 +490,108 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
 
         return $row !== null
             && PdoRowHydrator::nonNegativeInt($row, 'operation_id') === $operationId
-            && PdoRowHydrator::string($row, 'participant_role') === $participant->role;
+            && PdoRowHydrator::string($row, 'participant_role') === $participant->role
+            ? PdoRowHydrator::nonNegativeInt($row, 'id')
+            : null;
     }
 
-    /** @return list<OperationParticipant> */
-    private function participantsForOperation(int $operationId): array
+    /**
+     * Reads every current participant of a locked operation, including rows hidden by an older Host snapshot.
+     *
+     * The caller holds the operation row lock, which blocks new participants through the foreign key. A
+     * locking read of the operation's range also locks the gap up to the next operation. That gap receives
+     * no inserts unless this operation is the newest one, because operation ids only grow. For the newest
+     * operation, one of its own locked rows moves to the end of the role index for the duration of the read
+     * and becomes the end of the range. The enclosing savepoint restores the row if any step fails.
+     *
+     * @return list<OperationParticipant>
+     */
+    private function currentParticipants(int $operationId, int $rowId, string $role): array
     {
-        $statement = $this->pdo->prepare('SELECT binding_id, idempotency_key, participant_role FROM maa_slug_operation_bindings WHERE operation_id = :operation_id ORDER BY participant_role ASC, binding_id ASC');
+        $next = $this->pdo->prepare('SELECT 1 FROM maa_slug_operation_bindings WHERE operation_id > :operation_id LIMIT 1');
+        if ($next === false) {
+            throw new SlugPersistenceInvariantException('Unable to prepare the next participant read.');
+        }
+        $next->execute(['operation_id' => $operationId]);
+        $newest = $next->fetchColumn() === false;
+        $next->closeCursor();
+        if (! $newest) {
+            return $this->participantsForOperation($operationId, ' LOCK IN SHARE MODE');
+        }
+
+        // DEL is the last ASCII character. The random suffix avoids the index entries of earlier replays.
+        $boundary = str_repeat("\x7F", 8) . bin2hex(random_bytes(4));
+        $this->moveParticipant($rowId, $role, $boundary);
+        $others = $this->participantsForOperation($operationId, ' LOCK IN SHARE MODE', $boundary);
+        $this->moveParticipant($rowId, $boundary, $role);
+        $own = $this->findParticipantById($rowId);
+
+        return [...$others, $own];
+    }
+
+    /** Changes the role index position of one locked participant row. */
+    private function moveParticipant(int $rowId, string $from, string $to): void
+    {
+        $statement = $this->pdo->prepare('UPDATE maa_slug_operation_bindings SET participant_role = :to_role WHERE id = :id AND participant_role = :from_role');
+        if ($statement === false) {
+            throw new SlugPersistenceInvariantException('Unable to prepare the participant range boundary.');
+        }
+        $statement->execute(['to_role' => $to, 'id' => $rowId, 'from_role' => $from]);
+        if ($statement->rowCount() !== 1) {
+            throw new SlugPersistenceInvariantException('The participant range boundary was not updated exactly once.');
+        }
+    }
+
+    /** Reads one participant row that this transaction has locked. */
+    private function findParticipantById(int $rowId): OperationParticipant
+    {
+        $statement = $this->pdo->prepare('SELECT binding_id, idempotency_key, participant_role FROM maa_slug_operation_bindings WHERE id = :id FOR UPDATE');
         if ($statement === false) {
             throw new SlugPersistenceInvariantException('Unable to prepare the operation participant read.');
         }
-        $statement->execute(['operation_id' => $operationId]);
-        /** @var list<array<string, mixed>> $rawRows */
-        $rawRows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $statement->execute(['id' => $rowId]);
+        /** @var array<string, mixed>|false $rawRow */
+        $rawRow = $statement->fetch(PDO::FETCH_ASSOC);
         $statement->closeCursor();
-        $rows = PdoRowHydrator::many($rawRows);
+        $row = PdoRowHydrator::one($rawRow);
+        if ($row === null) {
+            throw new SlugPersistenceInvariantException('Operation participant disappeared during replay.');
+        }
 
-        return array_map(static fn(array $row): OperationParticipant => new OperationParticipant(
+        return $this->participantFromRow($row);
+    }
+
+    /** @param array<string, mixed> $row */
+    private function participantFromRow(array $row): OperationParticipant
+    {
+        return new OperationParticipant(
             PdoRowHydrator::nonNegativeInt($row, 'binding_id'),
             PdoRowHydrator::string($row, 'idempotency_key'),
             PdoRowHydrator::string($row, 'participant_role'),
-        ), $rows);
+        );
+    }
+
+    /**
+     * Reads the participants of an operation, optionally with locks and only below a role boundary.
+     *
+     * @return list<OperationParticipant>
+     */
+    private function participantsForOperation(int $operationId, string $lock = '', ?string $boundary = null): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT binding_id, idempotency_key, participant_role FROM maa_slug_operation_bindings FORCE INDEX (uk_operation_binding_role) '
+            . 'WHERE operation_id = :operation_id' . ($boundary === null ? '' : ' AND participant_role < :boundary')
+            . ' ORDER BY participant_role ASC' . $lock,
+        );
+        if ($statement === false) {
+            throw new SlugPersistenceInvariantException('Unable to prepare the operation participant read.');
+        }
+        $statement->execute(['operation_id' => $operationId] + ($boundary === null ? [] : ['boundary' => $boundary]));
+        /** @var list<array<string, mixed>> $rawRows */
+        $rawRows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $statement->closeCursor();
+
+        return array_map($this->participantFromRow(...), PdoRowHydrator::many($rawRows));
     }
 
     /** @param array<string, mixed> $row */

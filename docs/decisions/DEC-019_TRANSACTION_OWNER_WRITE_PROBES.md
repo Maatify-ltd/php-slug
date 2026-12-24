@@ -22,7 +22,7 @@ When the package owns the transaction, run the full write probes in a separate t
 
 Inside a Host transaction, do not run a probe that rolls back an inserted row. Verify the write structure, savepoint support, and session settings. Prove duplicate rejection by inserting the primary key of the permanent Schema 003 marker. Cache the two results separately, so that the full probes still run at the first mutation in a package-owned transaction.
 
-Protect that insert with a savepoint. If the server accepts the row or fails for another reason, roll back to the savepoint before reporting the failure. Never end the Host transaction and never leave a probe row in it.
+Protect that insert with a savepoint. If the server accepts the row, or any other error is thrown during the insert, roll back to the savepoint before reporting the failure. Never end the Host transaction and never leave a probe row in it.
 
 Let lock wait timeouts (`1205`) and deadlocks (`1213`) raised during verification propagate as the original PDO exception. If the package cannot confirm the cleanup of its own probe, raise `SlugTransactionParticipationException` with the probe failure as `previous`. Do not retry.
 

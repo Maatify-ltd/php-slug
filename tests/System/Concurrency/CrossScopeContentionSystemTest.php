@@ -107,6 +107,7 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
             $winner = $this->mutate($this->engine($this->session()), $held, $operation, 'raced', 'raced');
             self::assertFalse($winner->replayed);
             $committed = $this->rowCounts($other);
+            $participants = $this->participantRows($other);
             self::assertSame($before, $this->rowCounts($host), 'The Host snapshot must not contain the winning operation.');
             self::assertNotSame($before, $committed);
 
@@ -115,8 +116,9 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
             self::assertSame($winner->operationKey, $replay->operationKey);
             self::assertEquals($winner, $replay->withReplayed(false));
 
-            $blocked = $this->blockedMutations($other, $otherEngine, $free, $this->openWaits($host, $operation));
+            $blocked = $this->blockedMutations($other, $otherEngine, $free, $this->acceptedWaits($host, $operation));
             self::assertSame([], $blocked, 'The open Host transaction must not block another Scope.');
+            $this->exerciseAcceptedWait($other, $otherEngine, $free, $this->acceptedWaits($host, $operation));
 
             try {
                 // The same Binding and key with a different expected revision is a different request.
@@ -133,11 +135,83 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
             self::assertTrue($this->mutate($hostEngine, $held, $operation, 'raced', 'raced')->replayed);
             $host->commit();
             self::assertSame($committed, $this->rowCounts($other), 'A committed replay must not leave any row.');
+            self::assertSame($participants, $this->participantRows($other), 'A replay must keep the stored participants unchanged.');
         } finally {
             foreach ([$other, $host] as $pdo) {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
+            }
+        }
+    }
+
+    #[DataProvider('hiddenParticipants')]
+    public function testReplayRejectsAHiddenExtraParticipant(string $operation, string $role, bool $newest): void
+    {
+        $this->seed();
+        $host = $this->session();
+        $hostEngine = $this->engine($host);
+        $writer = $this->session();
+        $host->beginTransaction();
+        try {
+            $this->rowCounts($host);
+            $this->mutate($this->engine($writer), 'first', $operation, 'raced', 'raced');
+            // The constraints allow another Binding in an unused role, but no package operation stores one.
+            $writer->exec(
+                'INSERT INTO maa_slug_operation_bindings (idempotency_key, operation_id, binding_id, participant_role) '
+                . "SELECT 'extra', MAX(o.id), (SELECT MIN(b.id) FROM maa_slug_bindings b), '$role' FROM maa_slug_operations o",
+            );
+            if (! $newest) {
+                $this->mutate($this->engine($writer), 'second', 'assign first', 'later', 'later');
+            }
+            $participants = $this->participantRows($writer);
+
+            try {
+                $this->mutate($hostEngine, 'first', $operation, 'raced', 'raced');
+                self::fail('An operation with an extra stored participant must not be replayed.');
+            } catch (SlugIdempotencyConflictException $exception) {
+                self::assertSame('Idempotency participants do not match the requested operation.', $exception->getMessage());
+            }
+            $host->commit();
+            self::assertSame($participants, $this->participantRows($writer));
+        } finally {
+            if ($host->inTransaction()) {
+                $host->rollBack();
+            }
+        }
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function hiddenParticipants(): iterable
+    {
+        yield 'newest change' => ['change', 'SOURCE', true];
+        yield 'older change' => ['change', 'TARGET', false];
+        yield 'newest unchanged request' => ['unchanged', 'SOURCE', true];
+        yield 'newest assignment' => ['assign last', 'TARGET', true];
+        yield 'newest transition' => ['transition', 'SINGLE', true];
+    }
+
+    public function testRepeatedReplaysOfTheNewestOperationDoNotBlockOtherScopes(): void
+    {
+        $this->seed();
+        $host = $this->session();
+        $other = $this->session();
+        $hostEngine = $this->engine($host);
+        $this->mutate($hostEngine, 'first', 'change', 'latest', 'latest');
+        $participants = $this->participantRows($other);
+        try {
+            foreach ([1, 2] as $transaction) {
+                $host->beginTransaction();
+                foreach ([1, 2] as $attempt) {
+                    self::assertTrue($this->mutate($hostEngine, 'first', 'change', 'latest', 'latest')->replayed);
+                }
+                self::assertSame([], $this->blockedMutations($other, $this->engine($other), 'second', []), "Transaction $transaction must not block.");
+                $host->commit();
+            }
+            self::assertSame($participants, $this->participantRows($other));
+        } finally {
+            if ($host->inTransaction()) {
+                $host->rollBack();
             }
         }
     }
@@ -249,14 +323,15 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
     }
 
     /**
-     * Lists the mutations that still wait after a stale replay on MySQL (F65-R1-02, open for a Lead decision).
+     * Lists the mutations that may wait after a stale replay on MySQL, as accepted in DEC-020.
      *
      * MySQL keeps the locks of a duplicate insert that finds a Binding created after the Host snapshot,
-     * or an earlier request that changed nothing. MariaDB does not wait in any of these cases.
+     * or an earlier request that changed nothing. The tests permit this wait and do not require it. MariaDB
+     * does not wait in any of these cases.
      *
      * @return list<string>
      */
-    private function openWaits(PDO $pdo, string $operation): array
+    private function acceptedWaits(PDO $pdo, string $operation): array
     {
         $version = $pdo->query('SELECT VERSION()');
         self::assertNotFalse($version);
@@ -297,6 +372,37 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         }
 
         return $blocked;
+    }
+
+    /**
+     * Runs one mutation that may wait. Only a lock timeout is acceptable, and success is equally valid.
+     *
+     * @param list<string> $accepted
+     */
+    private function exerciseAcceptedWait(PDO $pdo, SlugEngine $engine, string $scope, array $accepted): void
+    {
+        if ($accepted === []) {
+            return;
+        }
+        $before = $this->rowCounts($pdo);
+        $pdo->beginTransaction();
+        try {
+            $this->mutate($engine, $scope, str_replace(' with a key', '', $accepted[0]), 'accepted', str_ends_with($accepted[0], ' with a key') ? 'request' : null);
+        } catch (PDOException $exception) {
+            self::assertSame(1205, $exception->errorInfo[1] ?? null);
+        } finally {
+            $pdo->rollBack();
+        }
+        self::assertSame($before, $this->rowCounts($pdo));
+    }
+
+    /** @return list<mixed> */
+    private function participantRows(PDO $pdo): array
+    {
+        $statement = $pdo->query('SELECT * FROM maa_slug_operation_bindings ORDER BY id');
+        self::assertNotFalse($statement);
+
+        return array_values($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /** @return array<string, int> */
