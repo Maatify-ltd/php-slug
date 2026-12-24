@@ -352,6 +352,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
      * InnoDB keeps the locks of an insert rolled back to a savepoint, including the end of the
      * index where other sessions insert, until the Host transaction ends. Duplicating the primary
      * key of the permanent projection marker inserts nothing and takes only a shared row lock.
+     * A savepoint discards the row if the server accepts it, so the Host cannot commit it.
      */
     private function probeDuplicateRejection(): void
     {
@@ -367,18 +368,42 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         if ($insert === false) {
             throw new SlugRuntimeCompatibilityException('Package schema is not writable with native prepares.');
         }
+        $savepoint = $this->savepointName('duplicate');
+        $this->exec($this->pdo, sprintf('SAVEPOINT %s', $savepoint), 'Savepoints are required for caller-owned transactions.');
+        $rejected = false;
+        $failure = null;
         try {
             $insert->execute(['id' => $markerId]);
         } catch (PDOException $exception) {
-            if (self::isTransactionFailure($exception)) {
+            if (self::errorNumberIs($exception, 1213)) {
+                // The server has already rolled back the Host transaction together with this savepoint.
                 throw $exception;
             }
-            if (PdoDuplicateClassifier::matches($exception, 'maa_slug_registry_lock_keys', 'PRIMARY')) {
-                return;
-            }
-            throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.', 0, $exception);
+            $rejected = PdoDuplicateClassifier::matches($exception, 'maa_slug_registry_lock_keys', 'PRIMARY');
+            $failure = $exception;
         }
-        throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.');
+
+        try {
+            if (! $rejected) {
+                // The insert was accepted or failed for another reason, so discard anything it wrote.
+                $this->exec($this->pdo, sprintf('ROLLBACK TO SAVEPOINT %s', $savepoint), 'Capability probe rollback to savepoint failed.');
+            }
+            $this->exec($this->pdo, sprintf('RELEASE SAVEPOINT %s', $savepoint), 'Capability probe savepoint release failed.');
+        } catch (SlugRuntimeCompatibilityException $cleanupFailure) {
+            throw new SlugTransactionParticipationException(
+                'Unable to confirm rollback of the schema capability probe.',
+                0,
+                $rejected || $failure === null ? $cleanupFailure : $failure,
+            );
+        }
+
+        if ($rejected) {
+            return;
+        }
+        if ($failure !== null && self::isTransactionFailure($failure)) {
+            throw $failure;
+        }
+        throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.', 0, $failure);
     }
 
     /** Probes installed-table constraints in a package-owned transaction that is always rolled back. */

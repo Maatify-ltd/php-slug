@@ -14,12 +14,16 @@ use Maatify\Slug\Lifecycle\Command\AssignExactCommand;
 use Maatify\Slug\Lifecycle\Command\ChangeExactCommand;
 use Maatify\Slug\Lifecycle\Command\TransitionScopeCommand;
 use Maatify\Slug\Lifecycle\Contract\ReservedSlugPolicyInterface;
+use Maatify\Slug\Lifecycle\DTO\AdoptionResultDTO;
 use Maatify\Slug\Lifecycle\DTO\AuditContextDTO;
 use Maatify\Slug\Lifecycle\DTO\BindingIdentityDTO;
 use Maatify\Slug\Lifecycle\DTO\ScopeProfileRequestDTO;
 use Maatify\Slug\Lifecycle\DTO\ScopeTransitionClaimIntentDTO;
+use Maatify\Slug\Lifecycle\DTO\ScopeTransitionResultDTO;
+use Maatify\Slug\Lifecycle\DTO\SlugMutationResultDTO;
 use Maatify\Slug\Lifecycle\Enum\ClaimIntentModeEnum;
 use Maatify\Slug\Lifecycle\Enum\ScopeTransitionModeEnum;
+use Maatify\Slug\Lifecycle\Exception\SlugIdempotencyConflictException;
 use Maatify\Slug\Lifecycle\ValueObject\EntityReference;
 use Maatify\Slug\Lifecycle\ValueObject\SlugScope;
 use Maatify\Slug\Tests\Integration\Schema\MySqlIntegrationTestCase;
@@ -83,6 +87,91 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         yield 'new engines without keys' => [false, false];
     }
 
+    #[DataProvider('staleReplays')]
+    public function testReplayFromAnOlderHostSnapshotDoesNotBlockOtherScopes(string $operation, string $held, string $free): void
+    {
+        $this->seed();
+        $host = $this->session();
+        $other = $this->session();
+        $hostEngine = $this->engine($host);
+        $otherEngine = $this->engine($other);
+        foreach ([[$host, $hostEngine], [$other, $otherEngine]] as [$pdo, $engine]) {
+            $pdo->beginTransaction();
+            $this->mutate($engine, $free, 'assign last', 'warm-up', null);
+            $pdo->rollBack();
+        }
+
+        try {
+            $host->beginTransaction();
+            $before = $this->rowCounts($host);
+            $winner = $this->mutate($this->engine($this->session()), $held, $operation, 'raced', 'raced');
+            self::assertFalse($winner->replayed);
+            $committed = $this->rowCounts($other);
+            self::assertSame($before, $this->rowCounts($host), 'The Host snapshot must not contain the winning operation.');
+            self::assertNotSame($before, $committed);
+
+            $replay = $this->mutate($hostEngine, $held, $operation, 'raced', 'raced');
+            self::assertTrue($replay->replayed);
+            self::assertSame($winner->operationKey, $replay->operationKey);
+            self::assertEquals($winner, $replay->withReplayed(false));
+
+            $blocked = $this->blockedMutations($other, $otherEngine, $free, $this->openWaits($host, $operation));
+            self::assertSame([], $blocked, 'The open Host transaction must not block another Scope.');
+
+            try {
+                // The same Binding and key with a different expected revision is a different request.
+                $this->mutate($hostEngine, $held, $operation, 'raced', 'raced', 7);
+                self::fail('A different request must not reuse the idempotency key.');
+            } catch (SlugIdempotencyConflictException) {
+                self::assertTrue($host->inTransaction());
+            }
+            $host->rollBack();
+            self::assertSame($committed, $this->rowCounts($other));
+
+            $host->beginTransaction();
+            $this->rowCounts($host);
+            self::assertTrue($this->mutate($hostEngine, $held, $operation, 'raced', 'raced')->replayed);
+            $host->commit();
+            self::assertSame($committed, $this->rowCounts($other), 'A committed replay must not leave any row.');
+        } finally {
+            foreach ([$other, $host] as $pdo) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+            }
+        }
+    }
+
+    public function testANewRequestFromAnOlderHostSnapshotDoesNotBlockOtherScopes(): void
+    {
+        $this->seed();
+        $host = $this->session();
+        $other = $this->session();
+        $hostEngine = $this->engine($host);
+        try {
+            $host->beginTransaction();
+            $this->rowCounts($host);
+            $this->mutate($this->engine($this->session()), 'first', 'change', 'earlier', 'earlier');
+
+            $result = $this->mutate($hostEngine, 'first', 'change', 'later', 'later', 2);
+            self::assertFalse($result->replayed);
+            self::assertSame([], $this->blockedMutations($other, $this->engine($other), 'second', []));
+        } finally {
+            if ($host->inTransaction()) {
+                $host->rollBack();
+            }
+        }
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function staleReplays(): iterable
+    {
+        foreach (['assign first', 'assign last', 'change', 'unchanged', 'adopt', 'transition'] as $operation) {
+            yield "$operation before the other Scope" => [$operation, 'first', 'second'];
+            yield "$operation after the other Scope" => [$operation, 'second', 'first'];
+        }
+    }
+
     #[DataProvider('transactionOwners')]
     public function testALockTimeoutDuringTheWriteProbeIsNotReportedAsASchemaFailure(bool $host): void
     {
@@ -136,25 +225,92 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         }
     }
 
-    private function mutate(SlugEngine $engine, string $scope, string $operation, string $tag, ?string $key): void
+    private function mutate(SlugEngine $engine, string $scope, string $operation, string $tag, ?string $key, ?int $revision = null): SlugMutationResultDTO|AdoptionResultDTO|ScopeTransitionResultDTO
     {
         $audit = new AuditContextDTO(idempotencyKey: $key);
-        match ($operation) {
-            'assign first' => $engine->assignExact(new AssignExactCommand($this->identity($scope, "a-$tag"), "a-$tag", null, $audit)),
-            'assign last' => $engine->assignExact(new AssignExactCommand($this->identity($scope, "z-$tag"), "z-$tag", null, $audit)),
-            'change' => $engine->changeExact(new ChangeExactCommand($this->identity($scope, 'm1'), "c-$tag", 1, $audit)),
-            'adopt' => $engine->adoptCurrent(new AdoptCurrentCommand($this->identity($scope, "d-$tag"), "d-$tag", null, null, $audit)),
+
+        return match ($operation) {
+            'assign first' => $engine->assignExact(new AssignExactCommand($this->identity($scope, "a-$tag"), "a-$tag", $revision, $audit)),
+            'assign last' => $engine->assignExact(new AssignExactCommand($this->identity($scope, "z-$tag"), "z-$tag", $revision, $audit)),
+            'change' => $engine->changeExact(new ChangeExactCommand($this->identity($scope, 'm1'), "c-$tag", $revision ?? 1, $audit)),
+            'adopt' => $engine->adoptCurrent(new AdoptCurrentCommand($this->identity($scope, "d-$tag"), "d-$tag", null, $revision, $audit)),
             'transition' => $engine->transitionScope(new TransitionScopeCommand(
                 $this->identity($scope, 'm1'),
                 $this->scope("$scope-target"),
                 ScopeTransitionModeEnum::Move,
                 new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, "t-$tag"),
-                1,
+                $revision ?? 1,
                 $audit,
             )),
-            'replay' => self::assertTrue($engine->assignExact(new AssignExactCommand($this->identity($scope, 'm1'), 'm1', null, new AuditContextDTO(idempotencyKey: 'seed')))->replayed),
+            'unchanged' => $engine->changeExact(new ChangeExactCommand($this->identity($scope, 'm1'), 'm1', $revision ?? 1, $audit)),
+            'replay' => $engine->assignExact(new AssignExactCommand($this->identity($scope, 'm1'), 'm1', null, new AuditContextDTO(idempotencyKey: 'seed'))),
             default => self::fail("Unknown operation $operation."),
         };
+    }
+
+    /**
+     * Lists the mutations that still wait after a stale replay on MySQL (F65-R1-02, open for a Lead decision).
+     *
+     * MySQL keeps the locks of a duplicate insert that finds a Binding created after the Host snapshot,
+     * or an earlier request that changed nothing. MariaDB does not wait in any of these cases.
+     *
+     * @return list<string>
+     */
+    private function openWaits(PDO $pdo, string $operation): array
+    {
+        $version = $pdo->query('SELECT VERSION()');
+        self::assertNotFalse($version);
+        $server = $version->fetchColumn();
+        $version->closeCursor();
+        if ($operation === 'change' || (is_string($server) && str_contains($server, 'MariaDB'))) {
+            return [];
+        }
+        $inserting = ['assign first', 'assign last', 'adopt', 'transition'];
+        $keyed = array_map(static fn(string $name): string => "$name with a key", $inserting);
+
+        return $operation === 'unchanged' ? [...$keyed, 'change with a key'] : [...$inserting, ...$keyed];
+    }
+
+    /**
+     * @param list<string> $excluded
+     * @return list<string>
+     */
+    private function blockedMutations(PDO $pdo, SlugEngine $engine, string $scope, array $excluded): array
+    {
+        $blocked = [];
+        foreach (self::OPERATIONS as $operation) {
+            foreach (['request', null] as $key) {
+                $name = $operation . ($key === null ? '' : ' with a key');
+                if (in_array($name, $excluded, true)) {
+                    continue;
+                }
+                $pdo->beginTransaction();
+                try {
+                    $this->mutate($engine, $scope, $operation, 'free', $key);
+                } catch (PDOException $exception) {
+                    self::assertSame(1205, $exception->errorInfo[1] ?? null);
+                    $blocked[] = $name;
+                } finally {
+                    $pdo->rollBack();
+                }
+            }
+        }
+
+        return $blocked;
+    }
+
+    /** @return array<string, int> */
+    private function rowCounts(PDO $pdo): array
+    {
+        $counts = [];
+        foreach (['scopes', 'bindings', 'operations', 'operation_bindings', 'registry', 'registry_lock_keys', 'history'] as $table) {
+            $statement = $pdo->query("SELECT COUNT(*) FROM maa_slug_$table");
+            self::assertNotFalse($statement);
+            $counts[$table] = (int) $statement->fetchColumn();
+            $statement->closeCursor();
+        }
+
+        return $counts;
     }
 
     private function probeRows(PDO $pdo): int

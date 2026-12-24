@@ -7,7 +7,7 @@
 | Scope | `/` |
 | Concern | PDO capability verification and advisory availability reads |
 | Date | `2026-12-24` |
-| Decision authority | The repository owner directed the correction of acceptance findings F11–F18 on 2026-12-24: «ابدأ التصحيح» ("Start the correction"). The [acceptance record](https://github.com/Maatify-ltd/php-slug/pull/60#issuecomment-8030179413) defines F12. The read-side provisions keep the authority recorded in DEC-009. |
+| Decision authority | The repository owner approved this decision with its constraints on 2026-12-24. The [approval record](https://github.com/Maatify-ltd/php-slug/pull/65#issuecomment-8032194067) quotes the owner and lists the constraints. The [acceptance record](https://github.com/Maatify-ltd/php-slug/pull/60#issuecomment-8030179413) defines F12. The read-side provisions keep the authority recorded in DEC-009. |
 | Supersedes | [DEC-009](DEC-009_READ_SAFE_PDO_OBSERVATION.md) |
 
 ## Context
@@ -22,7 +22,9 @@ When the package owns the transaction, run the full write probes in a separate t
 
 Inside a Host transaction, do not run a probe that rolls back an inserted row. Verify the write structure, savepoint support, and session settings. Prove duplicate rejection by inserting the primary key of the permanent Schema 003 marker. Cache the two results separately, so that the full probes still run at the first mutation in a package-owned transaction.
 
-Let lock wait timeouts and deadlocks raised during verification propagate as the original PDO exception.
+Protect that insert with a savepoint. If the server accepts the row or fails for another reason, roll back to the savepoint before reporting the failure. Never end the Host transaction and never leave a probe row in it.
+
+Let lock wait timeouts (`1205`) and deadlocks (`1213`) raised during verification propagate as the original PDO exception. If the package cannot confirm the cleanup of its own probe, raise `SlugTransactionParticipationException` with the probe failure as `previous`. Do not retry.
 
 ### Provisions Carried Forward from DEC-009 Unchanged
 
