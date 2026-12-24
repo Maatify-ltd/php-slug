@@ -3,11 +3,12 @@
 | Field | Value |
 |---|---|
 | Decision ID | `DEC-022` |
-| Status | `ACTIVE` |
+| Status | `SUPERSEDED` |
 | Scope | `/` |
 | Concern | When a pull request requires the macOS runtime portability check |
 | Date | `2026-12-24` |
 | Decision authority | The repository owner directed a solution for the runner shortage on 2026-12-24. The [approval record](https://github.com/Maatify-ltd/php-slug/issues/66#issuecomment-8037409823) quotes the owner and explains why Model B replaced the first proposal. The [Lead review](https://github.com/Maatify-ltd/php-slug/pull/67#issuecomment-8037785826) accepted Model B in principle and required this record. |
+| Superseded by | [DEC-023](DEC-023_LINUX_RUNTIME_PORTABILITY.md) |
 
 ## Context
 
