@@ -3,12 +3,13 @@
 | Field | Value |
 |---|---|
 | Decision ID | `DEC-016` |
-| Status | `ACTIVE` |
+| Status | `SUPERSEDED` |
 | Scope | `/` |
 | Concern | PHP constraint and Stable dependency for shared management pagination |
 | Date | `2026-12-23` |
 | Decision authority | The repository owner directed the return to `^8.4` for `1.0.0-rc.3` on 2026-12-23, after the standards upgrade to `00b71f00231aaaca820703f40e429093cfebee2c`. |
 | Supersedes | [DEC-013](DEC-013_PERSISTENCE_STABLE_PAGINATION.md) |
+| Superseded by | [DEC-017](DEC-017_RC_CONTRACT_COMPATIBILITY.md) |
 
 ## Context
 
