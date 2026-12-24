@@ -466,6 +466,9 @@ final readonly class PdoScopeRepository implements ScopePersistenceInterface, Re
             throw $exception;
         } catch (SlugPersistenceInvariantException $exception) {
             throw $exception;
+        } catch (PDOException $exception) {
+            // The claim read can fail with a deadlock or lock wait timeout, which is not invalid row data.
+            throw $exception;
         } catch (Throwable $throwable) {
             throw new SlugPersistenceInvariantException('Binding row violates the persistence invariant.', 0, $throwable);
         }

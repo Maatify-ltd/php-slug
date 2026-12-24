@@ -44,4 +44,4 @@ The check protects behavior that depends on the platform's Unicode libraries. A 
 
 ## Canonical Contract / Current Owner
 
-[Contributing §5](../../CONTRIBUTING.md#5-macos-runtime-portability) describes the rule. `.github/workflows/ci.yml` and `tools/ci/runtime-portability-relevance.sh` implement it. [DEC-001](DEC-001_BUILTIN_PROFILE_RUNTIME_COMPATIBILITY.md) remains active for runtime compatibility.
+[Contributing §5](https://github.com/Maatify-ltd/php-slug/blob/e23c2013efa7fbe06d0a75c33bbc6a0832ca451e/CONTRIBUTING.md#5-macos-runtime-portability) describes the rule. `.github/workflows/ci.yml` and `tools/ci/runtime-portability-relevance.sh` implement it. [DEC-001](DEC-001_BUILTIN_PROFILE_RUNTIME_COMPATIBILITY.md) remains active for runtime compatibility.
