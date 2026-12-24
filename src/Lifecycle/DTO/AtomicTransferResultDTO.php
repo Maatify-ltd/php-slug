@@ -193,7 +193,7 @@ final readonly class AtomicTransferResultDTO implements JsonSerializable
         if (count($sourceEvents) !== $sourceCount || count($targetEvents) !== 1) {
             throw new SlugInvalidArgumentException('Transfer must contain its replacement evidence where applicable, one source out event, and one target in event.');
         }
-        $sourceOut = $sourceEvents[$sourceCount - 1];
+        $sourceOut = $sourceEvents[count($sourceEvents) - 1];
         $targetIn = $targetEvents[0];
         if (
             $sourceOut->eventType->value !== 'OWNERSHIP_TRANSFERRED_OUT'

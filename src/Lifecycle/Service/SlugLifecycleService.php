@@ -220,7 +220,6 @@ final class SlugLifecycleService
             $scopeId = $this->scopeId($claims);
             $current = $this->currentClaim($claims);
             $currentDto = $current->toDto($this->profiles);
-            $selectedSlug = null;
             $selectedClaim = null;
             $action = 'new';
             $currentDemoted = false;
@@ -229,7 +228,6 @@ final class SlugLifecycleService
                 if ($same !== null) {
                     if ($same->role === RegistryRoleEnum::CurrentCanonical) {
                         $selectedClaim = $same;
-                        $selectedSlug = $same->toDto($this->profiles)->slug;
                         $action = 'noop';
                         break;
                     }
@@ -239,7 +237,6 @@ final class SlugLifecycleService
                             $currentDemoted = true;
                         }
                         $selectedClaim = $same;
-                        $selectedSlug = $same->toDto($this->profiles)->slug;
                         $action = 'restore';
                         break;
                     }
@@ -268,10 +265,9 @@ final class SlugLifecycleService
                     }
                     continue;
                 }
-                $selectedSlug = $candidate;
                 break;
             }
-            if ($selectedSlug === null) {
+            if ($selectedClaim === null) {
                 throw new SlugAllocationExhaustedException('All generated slug candidates are unavailable.');
             }
             if ($action === 'noop') {
@@ -280,17 +276,9 @@ final class SlugLifecycleService
             }
             $eventType = $action === 'restore' ? HistoryEventTypeEnum::Restored : HistoryEventTypeEnum::Changed;
             if ($action === 'restore') {
-                if ($selectedClaim === null) {
-                    throw new SlugPersistenceInvariantException('Historical change target disappeared before mutation.');
-                }
                 $this->registry->updateClaimRole($selectedClaim->id, RegistryRoleEnum::CurrentCanonical);
-                $selectedDto = $selectedClaim->toDto($this->profiles);
-            } else {
-                if ($selectedClaim === null) {
-                    throw new SlugPersistenceInvariantException('New change claim was not inserted as current.');
-                }
-                $selectedDto = $selectedClaim->toDto($this->profiles);
             }
+            $selectedDto = $selectedClaim->toDto($this->profiles);
             $events = $this->appendEvents($binding->id, $binding->state->historySequence, [$this->claimEvent($eventType, $identity, $selectedDto->slug, $currentDto->slug, RegistryRoleEnum::CurrentCanonical, RegistryRoleEnum::CurrentCanonical, null, null, $reservation, $audit)]);
             $this->registry->mutateBinding($binding->id, $binding->state->revision, $binding->state->status, $selectedClaim->id, $binding->state->historySequence + 1);
             $after = $this->requiredBinding($identity, true);
