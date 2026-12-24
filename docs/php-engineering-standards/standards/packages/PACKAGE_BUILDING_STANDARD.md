@@ -5,7 +5,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-package-building`
-- **Standard Version:** `7.0.0`
+- **Standard Version:** `7.3.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This Standard defines the architecture and runtime contract for reusable Maatify Composer packages.
@@ -25,7 +25,7 @@ Every package must be:
 
 ### PHP Compatibility Baseline
 
-New Packages and applicable Base Artifacts MUST follow the PHP support, Composer eligibility, and security floor rules in [Composer Package Standard §15.1](COMPOSER_PACKAGE_STANDARD.md#151-php-constraint). An already published Package MUST retain its declared compatibility contract until raising the minimum PHP version is permitted by its compatibility/versioning policy.
+New Packages and applicable Base Artifacts MUST follow technical Composer PHP compatibility in [Composer Package Standard §15.1](COMPOSER_PACKAGE_STANDARD.md#151-php-constraint) and PHP version coverage and interpreter verification in [CI Workflow Standard §§7–7.1](CI_WORKFLOW_STANDARD.md#7-php-version-compatibility). An already published Package MUST retain its declared compatibility contract until raising the minimum PHP version is permitted by its compatibility/versioning policy.
 
 ### Persistence Conditional Applicability
 
@@ -93,7 +93,43 @@ Repository presentation, governance-document identity, release-facing metadata, 
 Composer package metadata, dependency declarations, autoloading, scripts, configuration, stability, and lock-file policy MUST follow [COMPOSER_PACKAGE_STANDARD.md](COMPOSER_PACKAGE_STANDARD.md).
 
 
-Every Package MUST provide the applicable files and directories below. The Library Presentation Standard defines the complete applicable release-facing and consumer-facing artifact set. Use the repository root for a standalone Package and the Artifact Root defined by `MODULE_BUILDING_STANDARD.md` for an in-project Base Module.
+Every Package MUST provide the applicable files and directories below. The Library Presentation Standard defines the complete applicable release-facing and consumer-facing artifact set. Use the repository root for a standalone Package or an Independent Base Module developed in its own standalone repository, and the Artifact Root defined by `MODULE_BUILDING_STANDARD.md` for a Base Module embedded inside a Host repository.
+
+### Independent Base in Development — Eligibility and Presentation Deferral Condition
+
+This subsection is the **single canonical eligibility and deferral condition** for an Independent Base Module in its own standalone repository during the development phase. `MODULE_BUILDING_STANDARD.md` §2.1 and `LIBRARY_PRESENTATION_STANDARD.md` §§3 and 6 reference this condition; they do not redefine it.
+
+**Eligibility — all of the following facts MUST be satisfied and provable from the work record, README, and Package Reference:**
+
+1. It is a genuinely independent Base Module — not a package built primarily as a reusable library product, even if that library has not yet been published.
+2. It is created to serve a specific identified project-led development need.
+3. Its development and consumption are within an Owner-authorized scope.
+4. Its consumption is limited and declared (or the Base is being prepared for that consumption before the first consumer install).
+5. It has not previously been qualified for release or published as a reusable library.
+6. It is not currently offered or presented as a supported library product for general distribution.
+
+**Fail-closed:** If any of these facts cannot be proven, the full applicable contract applies without exception. No label, Profile name, repository name, dev branch, absence of a tag, Profile activation, or VCS arrangement constitutes proof of eligibility.
+
+**Non-demotion:** A library or Base artifact that has previously been qualified for release, published, or offered as a supported product cannot re-enter this deferral. Repositioning an existing Embedded Base inside a Host as an Independent Base also does not establish eligibility; this condition applies only to genuinely new project-led Bases.
+
+**Embedded Base is not affected:** A Base Module developed inside a Host repository retains its full Extraction-Complete obligations under `MODULE_BUILDING_STANDARD.md` §3.1 without any change. The Embedded topology is not covered by this deferral.
+
+**What may be deferred** while eligibility facts hold:
+- General distribution-oriented `docs/guides/USAGE_GUIDE.md` and root `examples/` that exceed what the actual consumer needs.
+- Consumer-facing links pointing to those deferred artifacts.
+
+**What is always mandatory** regardless of topology or development phase:
+- README and Package Reference accurate for the current contract.
+- Integration, setup, and operational documentation needed by the actual consumer.
+- Verification of any examples already present; no evidence may be omitted for created examples.
+- Consumer Verification Harness (CVH), clean from two independent states per `TESTING_STANDARD.md` §3.4.
+- All architecture, quality, PHPStan, security, and compatibility requirements.
+
+**Operational conditions for experimental contract exposure and change.** Each individual contract exposed to an authorized consumer carries `PROVISIONAL_EXPOSURE` status (see `PUBLIC_CONTRACT_EVOLUTION_STANDARD_AR.md` §3.2, applicable when that standard is in scope) only when: (a) it was declared to that consumer before its first use, with no prior supported commitment for that specific contract; and (b) no silent or retroactive reclassification is applied. A previously accepted valid revision may be retained by the consumer as a safe baseline while it remains valid and safe; adoption of an agreed change is voluntary and evidence-gated, not forced. Existing security obligations remain in effect and are not modified by this retention permission. The consumer must provide evidence that combined behavior and safety are accepted before each intended contract change is applied. These conditions are per-contract, not wholesale, and are self-contained: they apply regardless of whether `PUBLIC_CONTRACT_EVOLUTION_STANDARD_AR.md` is in the scope's applicable standards set. Unknown or unresolvable eligibility status fails closed: the full applicable contract applies.
+
+**Graduation and scope reconciliation.** When an eligible Independent Base completes its development phase and begins formal release preparation (see `LIBRARY_PRESENTATION_STANDARD.md` §14.1), it retains the same package identity and namespace; no package renaming, identity change, or separate registration is required solely for graduation. The transition follows the existing Adoption mechanism under `STANDARDS_ADOPTION_STANDARD_AR.md`; on an actual scope change (e.g., moving from development-only to a scope where PCE or additional standards become applicable), the authorized snapshot reconciliation under `STANDARDS_ADOPTION_STANDARD_AR.md` governs — no automatic per-task re-resolution. This graduation applies before formal release preparation begins or library-product purpose changes, using only the current Adoption mechanism.
+
+**Deferral end:** The deferral ends before the first applicable formal release preparation (including RC), public offering, actual change to a library-product purpose or presentation, or any declaration of or expansion to support for more than the controlled consumer set.
 
 ```
 ├── README.md                          ← installation, quick examples, what it does / does not
@@ -460,6 +496,8 @@ Maatify\{PackageName}\Exception\{PackageName}ExceptionInterface
 
 Every package-defined exception MUST implement this marker directly or indirectly. External `PDOException` or other propagated infrastructure throwables MUST NOT be forced to implement the package marker.
 
+**Exception Semantic Ownership.** Under Sections 2 and 11, an exception type belongs to the semantic contract it represents, not to the call site that constructs or throws it. A consumer enforcing a documented prerequisite of an eligible shared dependency may use the dependency's appropriate public exception through its supported construction API, consistently with the documented failure contracts. Such a shared type is not a package-defined exception of the consumer and is not required to implement the consumer's marker. Do not duplicate or wrap a shared exception solely to attach that marker. Package-owned failure classifications remain subject to this section's hierarchy and marker requirements. This does not change the existing named-constructor, evidence-backed conversion, propagation, original-cause, required-delegation, transaction-ownership or settlement rules, nor authorize changing a published consumer-facing exception contract.
+
 ### Legacy Published Marker Names
 
 A package that already published a stable marker interface without the required `Interface` suffix MAY retain that name when renaming it would require an otherwise unnecessary major release.
@@ -572,9 +610,11 @@ If a semantic conversion wraps the original throwable, the original should be re
 
 ## 8. Command Rules
 
-For public contracts accepting IDs as raw `int|string` input, accept only a canonical positive integer representation. Reject floats, booleans, null, signs, whitespace, leading zeroes, decimal notation, and scientific notation; check bounds before casting to `int`.
+For public contracts accepting domain integer IDs as raw `int|string` input, accept only a canonical positive integer representation. Reject floats, booleans, null, signs, whitespace, leading zeroes, decimal notation, and scientific notation; check bounds before casting to `int`.
 
 Validate at the entry point that receives the raw value, before a scalar parameter declaration or cast can coerce it. PHP's scalar strictness follows the calling file, so a package's `strict_types` declaration alone cannot enforce the raw input contract for all callers.
+
+The canonical positive-integer rule applies to domain integer IDs. Published shared persistence utility contracts under Sections 10 and 11 that accept canonical technical storage identities or search keys within their documented storage or lookup scope—which may include signed integers, unsigned integers, or zero where the utility contract permits—are governed by those utilities' own published contracts; see §§10 and 11. A non-integer identity under Section 10 *Creation Result and Identity Kind* is validated by its Command or typed identity value object against its documented format, at the same entry point and with the same refusal to coerce non-canonical input.
 
 For strict, known-format date-only input, use `\DateTimeImmutable::createFromFormat()` and require an exact round-trip string match so normalization or overflow is rejected. Inspecting `getLastErrors()` MAY provide an additional check. This does not prohibit general free-form date-time parsing with `\DateTimeImmutable`.
 
@@ -670,10 +710,10 @@ final readonly class SomethingCollectionDTO implements \IteratorAggregate, \Json
 
 | Operation | Returns | Why |
 |---|---|---|
-| `create()` | `int` | Validated identifier of the created entity |
+| `create()` | The documented stable identity; see *Creation Result and Identity Kind* | Proves the created entity's identity |
 | `update()` | `bool` | Documented mutation outcome; changed rows alone do not establish target absence |
 | `updateStatus()` | `bool` | Documented mutation outcome; changed rows alone do not establish target absence |
-| `updateDisplayOrder()` | `bool` | delegated to `Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager` from `maatify/php-persistence` |
+| `updateDisplayOrder()` | `bool` | delegated to the eligible published Ordering API under §§11 and 16 (`maatify/php-persistence`) |
 | `updateImage()` | `bool` | Documented mutation outcome; changed rows alone do not establish target absence |
 | `softDelete()` | `bool` | Documented deletion/lifecycle outcome, including any already-deleted condition |
 | `hardDelete()` | `bool` | Documented deletion outcome. If the contract reports whether a row was deleted, use the successful delete statement's result |
@@ -681,7 +721,29 @@ final readonly class SomethingCollectionDTO implements \IteratorAggregate, \Json
 
 This table defines Repository-level return contracts. A Service MAY expose `updateDisplayOrder(...): void`, call the Repository operation, and convert `false` into the approved not-found exception only when the Repository contract establishes that `false` means the target is missing, as required below and in Section 13. The Repository and Service signatures belong to different layers and MUST NOT be treated as competing alternatives.
 
+### Creation Result and Identity Kind
+
+`create()` MUST return the created entity's stable identity as documented under Section 24. The result type follows the kind of that identity, not which party generates it:
+
+| Documented stable identity | Generated by | `create()` returns | `lastInsertId()` guard |
+|---|---|---|---|
+| Integer | Store | `int` | Applies |
+| Integer | Caller or domain | `int` | Not applicable |
+| Non-integer, such as a UUID | Store | Typed identity value object, or the created typed domain object or DTO that carries it | Not applicable |
+| Non-integer, natural, composite, or string | Caller or domain | Typed identity value object, or the created typed domain object or DTO that carries it | Not applicable |
+
+For a non-integer identity, the Package Reference MUST document which of the two typed results `create()` returns.
+
+For every identity kind:
+
+- `create()` MUST return a successful result only after its write statement succeeds within the documented transaction boundary. A failed statement, failed identity retrieval, or unverified write MUST NOT produce a successful result. Inside a caller-owned transaction, a successful result does not mean the transaction was committed; Sections 7 and 25 keep transaction ownership, cleanup, and failure propagation.
+- An identity conflict MUST be reported through a documented exception, not a sentinel value or a boolean. Other failures keep their documented exception contract under Section 7.
+- A returned object MUST contain only validated input or verified persisted state. It MUST NOT fabricate store-generated values that were not read back.
+- `create()` MUST NOT expose an internal surrogate key that is not part of the documented public identity.
+
 When using PDO `lastInsertId()`, verify that the result identifies the newly created row, is representable as a PHP `int`, and falls within the Package's documented identifier range before conversion. Follow the supported backend's ID retrieval and transaction timing. A failed statement or failed ID retrieval cannot provide a successful `create()` result.
+
+Where a lookup by identity exists for an entity with a non-integer identity, it takes the typed identity. `findById()` or a domain-named equivalent such as `findByIdentity()` MAY be used. This rule does not require adding a lookup operation or changing an existing published signature. The `findById` pattern below still distinguishes a successful query with no row (`null`) from a failed read.
 
 ### Mutation Outcomes and Missing Targets
 
@@ -806,7 +868,7 @@ A compatible Persistence Patch or Minor requires no consumer release while the e
 
 #### Major Preservation and Future Line Changes
 
-Persistence remains the source of truth for its public API and behavior. Preserve published contracts across Major 1 Patch and Minor releases, including compatible additions and staged replacement and deprecation under `std-public-contract-evolution`, central Decisions `DEC-054` and `DEC-056`, and [Library Presentation Standard §14.6](LIBRARY_PRESENTATION_STANDARD.md#146-major-version-preservation).
+Persistence remains the source of truth for its public API and behavior. Preserve published contracts across Major 1 Patch and Minor releases, including compatible additions and staged replacement and deprecation under `std-public-contract-evolution`, central Decision `DEC-068` (canonical Public Contract Evolution governance; `DEC-054` and `DEC-056` are superseded by `DEC-068` for changed boundary wording, with historical records preserved), and [Library Presentation Standard §14.6](LIBRARY_PRESENTATION_STANDARD.md#146-major-version-preservation).
 
 A different Major, including a dual-Major range such as `^1.0 || ^2.0`, requires a new explicit central architectural decision. Before changing the approved line, establish the architectural need and plan the migration for all affected direct and indirect consumers and their compatibility graphs. Include integration, publication order, verification, and removal of the prior line. Any authorized overlap needs an explicit scope, a deadline or closing condition, and evidence of conflict-free resolution under the existing quality gates. A single Composer root resolves only one version of the shared package. After approval and completion of the transition, the previous line ceases to qualify for architectural consumption. Preserve previously published releases.
 
@@ -891,7 +953,7 @@ An adapter MUST NOT become a fork of the shared capability.
 
 ### Missing Capability
 
-When the published public API cannot provide required reusable mechanics covered by this section, document the missing behavior or guarantee and the relevant backend, schema, or ownership constraint. Propose and review a reusable capability within the shared package’s scope in `maatify/php-persistence`.
+When the published public API cannot provide required reusable mechanics covered by this section, document the missing behavior or guarantee and the relevant backend, schema, or ownership constraint. After considering the existing published capabilities of `maatify/php-persistence`, propose and review a capability within the shared package’s scope that satisfies the proven actual need, without making unnecessary generalizations to unrelated backends, modes, or future cases a prerequisite; independently justified shared extensions within an approved scope remain possible.
 
 An alternative local implementation of the shared mechanics requires an explicit owner-approved architectural decision establishing that the specific behavior belongs outside the shared package’s scope. Ordinary domain queries and writes, including their business predicates and outcomes, remain consumer-owned and do not require that decision.
 
@@ -1232,7 +1294,7 @@ Compliance requires the repository's CI to pass the current Compliance Checklist
 - [ ] CI workflows exist, pass, and satisfy the current Compliance Checklist in `CI_WORKFLOW_STANDARD.md`
 - [ ] Package-owned runtime and test architecture is represented in CI where applicable
 - [ ] `README.md`, `CHANGELOG.md`, and other release-facing files comply with `LIBRARY_PRESENTATION_STANDARD.md`.
-- [ ] Where the artifact is a reusable Package or applicable Base Artifact, the Usage Guide, `examples/`, `llms.txt`, and the required consumer-facing links are present and accurate under `LIBRARY_PRESENTATION_STANDARD.md`.
+- [ ] Where the artifact is a reusable Package or applicable Base Artifact, the Usage Guide, `examples/`, `llms.txt`, and the required consumer-facing links are present and accurate under `LIBRARY_PRESENTATION_STANDARD.md`. For an Independent Base in development, verify eligibility against the canonical condition in §3 of this Standard before treating any presentation artifact as deferred; if eligibility cannot be proven, the full contract applies.
 - [ ] `{PACKAGE}_PACKAGE_REFERENCE.md` complete — full API, design rules, extension guide
 - [ ] `composer.json` complies with [COMPOSER_PACKAGE_STANDARD.md](COMPOSER_PACKAGE_STANDARD.md).
 - [ ] Where Section 11 applies, the declared or disclosed range starts at the verified compatibility floor, and the actual resolved Persistence versions are recorded and eligible under the Stable Major 1 policy.
@@ -1290,6 +1352,38 @@ When this pattern applies, the domain contract may define a stable `field_key`, 
 The Host owns the meaning and administration of `field_key`, including editor configuration, sanitization, rendering, and fallback, unless the Package's own domain explicitly owns those semantics. The Package MUST NOT create a Field Definition Registry solely because it stores a `field_key`; the Registry rule in Section 24 still applies.
 
 ## Version History
+
+### `7.3.0`
+
+- Issue #280 (`DEC-076`): §1 `PHP Compatibility Baseline` no longer requires packages and applicable Base Artifacts to follow PHP runtime security patch floors. It refers to technical Composer compatibility and to CI version coverage and interpreter verification only.
+- `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor): an obligation is removed and none is added, so a package that complied with `7.2.1` remains compliant.
+- Frozen Version Baseline `7.2.1` (exact artifact blob `769d7776860813996a4195d96f2de42f8fc57811`, proven by a completed VALID consumer Adoption at upstream Adoption Commit `8e44983ec6bdb63f53769f79ce137a1c530cad61`; identity withheld per `DEC-042`). Calculated once from this baseline: Minor → Mutable Candidate `7.3.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `7.2.1`
+
+- Issue #270: clarify in §7 (*Exception Semantic Ownership*) under §§2 and 11 that an exception type belongs to the semantic contract it represents rather than the call site; a consumer enforcing a documented prerequisite of an eligible shared dependency may use that dependency's appropriate public exception through its supported construction API without duplicating or wrapping it solely to attach the consumer's marker, while package-owned failure classifications and existing named-constructor, conversion, propagation, original-cause, delegation, transaction-ownership, settlement, and published contract rules remain unchanged. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
+- Frozen Version Baseline `7.2.0`, exact artifact blob `37d92f412d61bb40b4e4aa4d5cb4271f031d59fd`, proven by a completed VALID consumer Upgrade at upstream Adoption Commit `9dcad5d50792a52ae3855c3c015efd92e7ecc81c` (consumer identity omitted per `DEC-042`; completion evidence recorded on [Issue #270](https://github.com/Maatify-ltd/php-engineering-standards/issues/270)). Calculated once from Frozen `7.2.0`: Patch → Mutable Candidate `7.2.1`. Neither merge nor this metadata update constitutes Freeze, release, or consumer Upgrade; Profile versions are unchanged.
+
+### `7.2.0`
+
+- Issue #255 (`DEC-073`, R4/R5): §3 — correct "indefinitely" to "while it remains valid and safe"; add explicit note that existing security obligations remain in effect; graduation clause adds snapshot reconciliation on actual scope change, no automatic per-task re-resolution. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class, cumulative into existing Minor candidate).
+- Issue #255 (`DEC-073`, R3): update §3 safe/valid revision language (retained while valid and safe, voluntary, evidence-gated, not forced); add self-containment note for operational conditions; add graduation/scope reconciliation rule. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor, cumulative).
+- Issue #255 (`DEC-073`): add canonical eligibility and deferral condition for an eligible Independent Base in development to §3 (single owner: six facts, fail-closed, non-demotion, embedded preservation, operational exposure conditions); update §23 to reference the canonical condition. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Issue #240 (F240-01, R1): clarify in §11 Missing Capability that the proposal should satisfy the proven actual need without making unnecessary generalizations to unrelated backends, modes, or future cases a prerequisite; independently justified shared extensions within an approved scope remain possible. `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
+- Issue #240 (F240-03, R1): clarify in §8 that the canonical positive-integer rule applies to domain integer IDs at public entry points. Published shared persistence utility contracts under §§10 and 11 that accept canonical technical storage identities or search keys within their documented storage or lookup scope—which may include signed integers, unsigned integers, or zero where the utility contract permits—are governed by those utilities' own published contracts. Positivity remains mandatory for domain integer IDs. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor class).
+- Issue #240 (F240-04, editorial): replace superseded references to `DEC-054` and `DEC-056` in §11 Major Preservation with `DEC-068` (canonical PCE governance), preserving historical records; replace hardcoded FQCN `ScopedOrderingManager` in §10 `updateDisplayOrder()` table with the eligible published Ordering API reference per §§11 and 16. `EDITORIAL / NO_CONTRACT_CHANGE` (Patch class).
+- Frozen Version Baseline `7.1.1`, exact artifact blob `eddce7b0f0e6a0ad49f7409df30729c48b6afaa0`, proven by a completed VALID consumer Adoption at Adoption Commit `14505abd4e3790a02c0e0830aa3bd273ebbc0e70` (identity withheld per `DEC-042`). The highest cumulative impact from frozen `7.1.1` is Minor (F240-03), yielding Mutable Candidate `7.2.0`. No Version Finalization, Freeze, release, consumer Adoption/Upgrade, or consumer runtime correction is claimed.
+
+### `7.1.1`
+
+- Issue #229 (`DEC-064`): update §1 `PHP Compatibility Baseline` cross-references to distinguish technical Composer eligibility (`COMPOSER_PACKAGE_STANDARD.md §15.1`), runtime security floors (`PHP_RUNTIME_SECURITY_STANDARD.md`), and CI qualification (`CI_WORKFLOW_STANDARD.md §7.1`). `CLARIFICATION / NO_CONTRACT_CHANGE` (Patch class).
+- Owner-approved transition (`#issuecomment-7295467573`) protecting adopted `7.1.0` (exact baseline blob `be526238d2cb1dce84d9bef0137327c93be94eaf` treated conservatively as used per Owner direction, without fabricating an unverified Frozen Baseline record): `7.1.0` → `7.1.1`.
+
+### `7.1.0`
+
+- Issue #222 (`DEC-061`): add §10 *Creation Result and Identity Kind*. The `create()` result follows the documented identity kind. Integer identities return `int` whether the store or the caller generates them; the `lastInsertId()` guard applies only to store-generated integers. Non-integer identities, including store-generated UUIDs and natural composite or string identities, return a typed identity value object or the created typed domain object or DTO. All kinds share the successful-write, transaction-boundary, conflict, no-fabrication, and no-undocumented-surrogate rules. A lookup by identity, where one exists, takes the typed identity without requiring new operations or changed signatures. §8 states that its positive-integer rule covers integer identities and that typed identities keep the same non-coercion boundary.
+- Every implementation that complied with `7.0.0` remains compliant: an integer identity still returns `int`, and the non-integer path was not available before. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor class).
+- Frozen Version Baseline `7.0.0`, exact artifact blob `787782a21588730d8b7fdabebe70ee7c3b8ec7ce`, proven by a completed VALID consumer Adoption at upstream Adoption Commit `88059312fe18b845e345d1b2b6d3042376e93c73` (identity withheld per `DEC-042`). The calculation is made once from this baseline: Minor → Mutable Candidate `7.1.0`. The `7.0.0` entry below is unchanged. No Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
 
 ### `7.0.0`
 

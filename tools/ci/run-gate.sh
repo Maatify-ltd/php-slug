@@ -59,11 +59,26 @@ record_persistence_resolution() {
     '
 }
 
+# Resolves against the running PHP. config.platform.php emulates the lowest admitted
+# version and would hide newer compatible dependencies, so an untracked manifest
+# without it drives this resolution. composer.json stays unchanged.
+update_for_actual_platform() (
+    manifest="$(mktemp "$repo_root/composer.actual-platform.XXXXXXXX")"
+    trap 'rm -f -- "$manifest" "$manifest.json" "$manifest.lock"' EXIT
+    php -r '
+        $composer = json_decode((string) file_get_contents("composer.json"), false, flags: JSON_THROW_ON_ERROR);
+        unset($composer->config->platform);
+        file_put_contents($argv[1], json_encode($composer, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    ' "$manifest.json"
+    echo "LATEST_RESOLUTION_PLATFORM=$(php -r 'echo PHP_VERSION;') (config.platform.php unset)"
+    COMPOSER="$manifest.json" composer update --no-interaction --prefer-dist --no-progress
+)
+
 latest_dependencies() {
     require_command composer
     composer_policy
     composer validate --strict
-    composer update --no-interaction --prefer-dist --no-progress
+    update_for_actual_platform
     record_persistence_resolution
     composer dump-autoload --optimize --strict-psr
     composer check-platform-reqs
@@ -196,6 +211,7 @@ latest_tests() {
 
 lowest_tests() {
     lowest_dependencies
+    phpstan
     test
 }
 
@@ -252,9 +268,9 @@ usage() {
 Usage: tools/ci/run-gate.sh <gate> [arguments...]
 
 Gates:
-  latest-quality   Latest dependency resolution, syntax, PHPStan max, style, audit
+  latest-quality   Latest dependency resolution for the running PHP, syntax, PHPStan max, style, audit
   latest-tests     Latest dependency resolution, then the complete maintained suite
-  lowest-tests     Lowest dependency resolution on PHP 8.4, then the complete maintained suite
+  lowest-tests     Lowest dependency resolution on PHP 8.4, PHPStan max, then the complete maintained suite
   test             Unit, Integration, and System suites
   test-unit        Unit suite only; Docker is not required
   test-integration Integration suite through the canonical Compose lifecycle
@@ -262,7 +278,7 @@ Gates:
   mariadb-snapshot PDO and snapshot regressions on MariaDB through Compose
   syntax           PHP syntax for src/, tests/, tools/, examples/, and PHP tool configuration
   phpstan          PHPStan max using phpstan.neon
-  php-runtime MINOR Verify the actual Stable PHP interpreter and patch floor for MINOR
+  php-runtime MINOR Verify and record the actual Stable PHP interpreter for MINOR
   style            Composite PER-CS 3.1 verification (PHP CS Fixer + supplemental verifier)
   audit            Composer security and abandoned-package audit
   schema           Verify the package-owned schema path exists

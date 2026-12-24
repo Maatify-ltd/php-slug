@@ -111,7 +111,7 @@ The following requirements are implemented in the repository:
 
 | Requirement | Value |
 |---|---|
-| PHP (Composer) | `>=8.4.27 <8.5.0 \|\| >=8.5.12 <9.0.0` |
+| PHP (Composer) | `^8.4` |
 | PHP (CI matrix) | PHP 8.4, 8.5, and 8.6 |
 | Extensions | `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | Runtime compatibility | `ext-intl` capability and observable-behavior probes; no exact ICU or Unicode-data version pin |
@@ -119,9 +119,9 @@ The following requirements are implemented in the repository:
 | MySQL | Server `8.0.36` as the CI reproducibility target |
 | MariaDB | Server `12.3.2` for focused PDO and snapshot verification, with the session requirement in [§9](#9-persistence-transactions-and-concurrency) |
 | Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence ^1.0` |
-| Evidence tools | `phpstan/phpstan ^2.1`, `phpunit/phpunit ^11.5`, `friendsofphp/php-cs-fixer ^3.94` in `require-dev` |
+| Evidence tools | `phpstan/phpstan ^2.4.1`, `phpunit/phpunit ^11.5`, `friendsofphp/php-cs-fixer ^3.94` in `require-dev` |
 
-Newer PHP 8 minors admitted by Composer require minor-specific security and compatibility evidence before they can be listed as supported.
+Newer PHP 8 minors admitted by Composer require minor-specific compatibility evidence before they can be listed as supported.
 
 The implementation uses `ext-intl` for NFC and ICU lowercasing or transliteration and uses `ext-mbstring` for code-point length and truncation. Built-in runtime admission verifies the required normalization and transliteration behavior and fails closed with `SlugRuntimeCompatibilityException` when a capability is unavailable or incompatible. ICU and Unicode versions are diagnostics only, not consumer support boundaries.
 

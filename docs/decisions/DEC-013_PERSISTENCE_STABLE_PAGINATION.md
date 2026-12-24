@@ -3,12 +3,13 @@
 | Field | Value |
 |---|---|
 | Decision ID | `DEC-013` |
-| Status | `ACTIVE` |
+| Status | `SUPERSEDED` |
 | Scope | `/` |
 | Concern | Stable dependency for shared management pagination |
 | Date | `2026-11-29` |
 | Decision authority | The repository owner directed the Stable dependency transition in [Slug #56](https://github.com/Maatify-ltd/php-slug/issues/56#issuecomment-7247868010) and accepted the documented PHP and pagination compatibility differences for the next RC. |
 | Supersedes | [DEC-010](DEC-010_PERSISTENCE_RC2_PAGINATION_TRIAL.md) |
+| Superseded by | [DEC-016](DEC-016_PHP_TECHNICAL_COMPATIBILITY.md) |
 
 ## Context
 
