@@ -388,16 +388,15 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
             self::assertTrue($host->beginTransaction());
             self::assertSame(1, $host->exec("INSERT INTO $markerTable VALUES (1)"));
 
-            try {
-                $hostRepository->reserve($loserKey, $operationType, $fingerprint, 'mutation', 1, [$participant]);
-                self::fail('The losing reservation must report a conflict.');
-            } catch (SlugIdempotencyConflictException $exception) {
-                self::assertSame('Idempotency evidence does not match the requested operation.', $exception->getMessage());
-                self::assertNull($exception->getPrevious());
-            }
+            // Both requests carry the same evidence, so the loser replays the committed winner.
+            $lost = $hostRepository->reserve($loserKey, $operationType, $fingerprint, 'mutation', 1, [$participant]);
+            self::assertFalse($lost->created);
+            self::assertTrue($lost->isReplay());
+            self::assertSame($winnerKey, $lost->operation->operationKey);
 
             self::assertIsInt($loserId);
             self::assertIsInt($winnerId);
+            self::assertSame($winnerId, $lost->operation->id);
             self::assertTrue($host->inTransaction(), 'The Host must still own its original transaction.');
             self::assertSame('1', $this->countRows($host, $markerCountSql));
             self::assertSame('0', $this->countRows($host, "SELECT COUNT(*) FROM maa_slug_operations WHERE id = $loserId"));

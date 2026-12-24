@@ -87,12 +87,16 @@ final class ReadCapabilitySystemTest extends MySqlIntegrationTestCase
         }
     }
 
-    public function testAReadDoesNotCacheAwayTheFirstMutationProbeOrHostRollback(): void
+    public function testEachTransactionOwnerRunsItsOwnFirstMutationProbe(): void
     {
         [, $identity] = $this->seed();
         $pdo = $this->newTestConnection();
         $probes = 0;
-        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReadProbeTraceStatement::class, [static function (array $params) use (&$probes): void {
+        $duplicates = 0;
+        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [ReadProbeTraceStatement::class, [static function (array $params) use (&$probes, &$duplicates): void {
+            if (array_keys($params) === ['id'] && $params['id'] === '1') {
+                $duplicates++;
+            }
             $namespace = $params['namespace'] ?? null;
             if (is_string($namespace) && str_starts_with($namespace, '__cap_')) {
                 $probes++;
@@ -107,9 +111,10 @@ final class ReadCapabilitySystemTest extends MySqlIntegrationTestCase
             $reader->getCurrent(new CurrentSlugCriteria($identity));
             self::assertSame(0, $probes, 'A public read must not execute the DML capability probes.');
             $reader->assignExact(new AssignExactCommand($newIdentity, 'new', null, new AuditContextDTO()));
-            self::assertSame(4, $probes, 'The first mutation must still execute its insert, identity, lock, and duplicate probes.');
+            self::assertSame(0, $probes, 'A Host transaction must not run probes that roll back inserted rows.');
+            self::assertSame(1, $duplicates, 'The first Host mutation must still prove duplicate rejection.');
             $reader->changeExact(new ChangeExactCommand($newIdentity, 'changed', 1, new AuditContextDTO()));
-            self::assertSame(4, $probes, 'A later mutation must reuse the verified schema capabilities.');
+            self::assertSame([0, 1], [$probes, $duplicates], 'A later Host mutation must reuse the verified capabilities.');
             self::assertTrue($pdo->inTransaction());
         } finally {
             $pdo->rollBack();
@@ -118,6 +123,9 @@ final class ReadCapabilitySystemTest extends MySqlIntegrationTestCase
         self::assertNotFalse($marker);
         self::assertSame('0', (string) $marker->fetchColumn());
         self::assertNull($this->engine($this->newTestConnection())->getCurrent(new CurrentSlugCriteria($newIdentity)));
+
+        $reader->assignExact(new AssignExactCommand($newIdentity, 'new', null, new AuditContextDTO()));
+        self::assertSame(4, $probes, 'The first package transaction must run the insert, identity, lock, and duplicate probes.');
     }
 
     /** @return iterable<string, array{string, bool}> */

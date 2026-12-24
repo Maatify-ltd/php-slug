@@ -126,9 +126,13 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
      */
     public function lockOrCreateBindingRecord(ScopeDTO $scope, EntityReference $entity): RegistryBindingRecord
     {
-        $row = $this->findBindingRow($scope->id, $entity, true);
-        if ($row !== null) {
-            return $this->bindingRecordFromRow($row, false);
+        // A locking read of an absent Binding would lock an index gap shared with adjacent
+        // Scopes. The unique key finds a Binding hidden by an older Host snapshot.
+        if ($this->findBindingRow($scope->id, $entity, false) !== null) {
+            $row = $this->findBindingRow($scope->id, $entity, true);
+            if ($row !== null) {
+                return $this->bindingRecordFromRow($row, false);
+            }
         }
 
         $now = $this->timestamp();

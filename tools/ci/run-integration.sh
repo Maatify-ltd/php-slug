@@ -218,6 +218,7 @@ run_workflow() {
                 tests/System/Resolution/ReadCapabilitySystemTest.php \
                 tests/System/Resolution/PersistedAdmissionSystemTest.php \
                 tests/System/Resolution/PersistenceContractSystemTest.php \
+                tests/System/Concurrency/CrossScopeContentionSystemTest.php \
                 tests/System/Transactions/PublicTransactionBoundarySystemTest.php \
                 tests/System/Transactions/ReservedPolicyTransactionLossSystemTest.php \
                 tests/Integration/Persistence/Transactions/PdoOwnedRollbackConfirmationTest.php \

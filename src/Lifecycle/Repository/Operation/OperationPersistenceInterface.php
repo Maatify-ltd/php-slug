@@ -30,7 +30,11 @@ interface OperationPersistenceInterface
         array $participants,
     ): OperationReservation;
 
-    /** Returns a participant's existing operation, optionally with a row lock. */
+    /**
+     * Returns a participant's existing operation, optionally with a row lock.
+     *
+     * Without the lock, a row committed after the caller's snapshot is not visible.
+     */
     public function findByParticipant(int $bindingId, string $idempotencyKey, bool $forUpdate = false): ?OperationRecord;
 
     /** Commits the final immutable result snapshot within the caller's transaction. */

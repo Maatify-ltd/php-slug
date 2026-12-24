@@ -1219,7 +1219,7 @@ final class SlugLifecycleService
         $resolvedRoles = $roles ?? (count($bindingIds) === 1 ? ['SINGLE'] : ['SOURCE', 'TARGET']);
         $existingKey = null;
         foreach ($bindingIds as $bindingId) {
-            $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey, true);
+            $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey);
             if ($existing !== null) {
                 $existingKey = $existing->operationKey;
                 break;

@@ -79,7 +79,7 @@ Once RC.3 is published to Packagist, install the exact target with the command b
 composer require maatify/php-slug:1.0.0-rc.3@RC
 ```
 
-**Upgrading from RC.2.** First ensure your PHP version meets the requirements above. Stop Slug traffic and apply the additive `003_registry_lock_projection.sql` migration before enabling the RC.3 persisted runtime. Follow the [schema upgrade guide](schema/mysql/README.md#installation-and-upgrade) for the backfill and verification steps. Update any pagination imports from the retired `maatify/persistence` dependency to the [types from `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination).
+**Upgrading from RC.2.** First ensure your PHP version meets the requirements above. Stop Slug traffic and apply the additive `003_registry_lock_projection.sql` migration before enabling the RC.3 persisted runtime. Follow the [schema upgrade guide](schema/mysql/README.md#installation-and-upgrade) for the backfill and verification steps. Update any pagination imports from the retired `maatify/persistence` dependency to the [types from `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination). Replace upper-case enum cases with their PascalCase names, for example `BindingStatusEnum::ACTIVE` with `BindingStatusEnum::Active`; the stored values are unchanged. The [CHANGELOG](CHANGELOG.md) lists every breaking change.
 
 ## Upgrading from the Persistence RC.2 trial
 

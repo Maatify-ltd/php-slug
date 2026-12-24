@@ -74,7 +74,7 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
         /** @var OperationReservation|OperationRecord $result */
         $result = $this->transactions->run(function () use ($operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion, $participants): OperationReservation|PdoTransactionRollback {
             foreach ($participants as $participant) {
-                $existing = $this->findParticipantRow($participant->bindingId, $participant->idempotencyKey, true);
+                $existing = $this->lockParticipantRow($participant->bindingId, $participant->idempotencyKey);
                 if ($existing !== null) {
                     $operation = $this->operationFromRow($existing);
                     $this->assertReservationMatches($operation, $participants, $operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion);
@@ -91,21 +91,21 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
             if ($this->beforeParticipantInsert !== null) {
                 ($this->beforeParticipantInsert)($operationId);
             }
-            try {
-                foreach ($participants as $participant) {
+            foreach ($participants as $participant) {
+                try {
                     $this->insertParticipant($operationId, $participant);
-                }
-            } catch (PDOException $exception) {
-                if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_operation_bindings', 'uk_operation_binding_idempotency')) {
-                    throw $exception;
-                }
+                } catch (PDOException $exception) {
+                    if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_operation_bindings', 'uk_operation_binding_idempotency')) {
+                        throw $exception;
+                    }
 
-                $existing = $this->findExistingParticipant($participants);
-                if ($existing === null) {
-                    throw new SlugPersistenceInvariantException('Operation participant duplicate has no readable evidence.', 0, $exception);
-                }
+                    $existing = $this->findParticipantRow($participant->bindingId, $participant->idempotencyKey, true);
+                    if ($existing === null) {
+                        throw new SlugPersistenceInvariantException('Operation participant duplicate has no readable evidence.', 0, $exception);
+                    }
 
-                return new PdoTransactionRollback($existing);
+                    return new PdoTransactionRollback($this->operationFromRow($existing));
+                }
             }
 
             $operation = $this->findOperationById($operationId, true);
@@ -117,7 +117,9 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
         });
 
         if ($result instanceof OperationRecord) {
-            $this->assertReservationMatches($result, $participants, $operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion);
+            // The caller could not see this operation and proposed a new key. The participant
+            // key, fingerprint, and participants identify the request, so keep the stored key.
+            $this->assertReservationMatches($result, $participants, $result->operationKey, $operationType, $requestFingerprint, $resultType, $resultSchemaVersion);
             $this->assertCommittedReplayEvidence($result);
 
             return new OperationReservation($result, false, $participants);
@@ -357,20 +359,27 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
         ]);
         /** @var array<string, mixed>|false $rawRow */
         $rawRow = $statement->fetch(PDO::FETCH_ASSOC);
+        $statement->closeCursor();
+
         return PdoRowHydrator::one($rawRow);
     }
 
-    /** @param list<OperationParticipant> $participants */
-    private function findExistingParticipant(array $participants): ?OperationRecord
+    /**
+     * Locks a participant row that is visible to this transaction.
+     *
+     * A locking read of an absent key would lock an index gap that new Bindings in other
+     * Scopes also insert into. A row hidden by an older Host snapshot is found by the
+     * unique key when the participant is inserted.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function lockParticipantRow(int $bindingId, string $idempotencyKey): ?array
     {
-        foreach ($participants as $participant) {
-            $row = $this->findParticipantRow($participant->bindingId, $participant->idempotencyKey, true);
-            if ($row !== null) {
-                return $this->operationFromRow($row);
-            }
+        if ($this->findParticipantRow($bindingId, $idempotencyKey, false) === null) {
+            return null;
         }
 
-        return null;
+        return $this->findParticipantRow($bindingId, $idempotencyKey, true);
     }
 
     /** Loads an operation by id, optionally acquiring its row lock. */
