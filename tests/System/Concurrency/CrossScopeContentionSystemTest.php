@@ -26,10 +26,13 @@ use Maatify\Slug\Lifecycle\Enum\ScopeTransitionModeEnum;
 use Maatify\Slug\Lifecycle\Exception\SlugIdempotencyConflictException;
 use Maatify\Slug\Lifecycle\ValueObject\EntityReference;
 use Maatify\Slug\Lifecycle\ValueObject\SlugScope;
+use Maatify\Slug\Exception\SlugInvalidArgumentException;
 use Maatify\Slug\Tests\Integration\Schema\MySqlIntegrationTestCase;
 use PDO;
 use PDOException;
+use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Throwable;
 
 /** Proves that an open Host transaction in one initialized Scope does not block mutations in another. */
 final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
@@ -87,8 +90,8 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         yield 'new engines without keys' => [false, false];
     }
 
-    #[DataProvider('staleReplays')]
-    public function testReplayFromAnOlderHostSnapshotDoesNotBlockOtherScopes(string $operation, string $held, string $free): void
+    #[DataProvider('replays')]
+    public function testAReplayBlocksOtherScopesOnlyWithinTheAcceptedLimits(string $operation, string $held, string $free, bool $stale, bool $newest): void
     {
         $this->seed();
         $host = $this->session();
@@ -103,22 +106,28 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
 
         try {
             $host->beginTransaction();
-            $before = $this->rowCounts($host);
+            $before = $stale ? $this->rowCounts($host) : [];
             $winner = $this->mutate($this->engine($this->session()), $held, $operation, 'raced', 'raced');
             self::assertFalse($winner->replayed);
+            if (! $newest) {
+                $this->mutate($this->engine($this->session()), $free, 'assign first', 'latest', 'latest');
+            }
             $committed = $this->rowCounts($other);
             $participants = $this->participantRows($other);
-            self::assertSame($before, $this->rowCounts($host), 'The Host snapshot must not contain the winning operation.');
-            self::assertNotSame($before, $committed);
+            if ($stale) {
+                self::assertSame($before, $this->rowCounts($host), 'The Host snapshot must not contain the winning operation.');
+                self::assertNotSame($before, $committed);
+            }
 
             $replay = $this->mutate($hostEngine, $held, $operation, 'raced', 'raced');
             self::assertTrue($replay->replayed);
             self::assertSame($winner->operationKey, $replay->operationKey);
             self::assertEquals($winner, $replay->withReplayed(false));
 
-            $blocked = $this->blockedMutations($other, $otherEngine, $free, $this->acceptedWaits($host, $operation));
-            self::assertSame([], $blocked, 'The open Host transaction must not block another Scope.');
-            $this->exerciseAcceptedWait($other, $otherEngine, $free, $this->acceptedWaits($host, $operation));
+            $blocked = $this->blockedMutations($other, $otherEngine, $free);
+            $accepted = $this->acceptedWaits($host, $operation, $stale, $newest);
+            self::assertSame([], array_values(array_diff($blocked, $accepted)), 'The open Host transaction must not block other mutations.');
+            self::assertSame($committed, $this->rowCounts($other), 'A timed-out mutation must not leave any row.');
 
             try {
                 // The same Binding and key with a different expected revision is a different request.
@@ -136,6 +145,7 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
             $host->commit();
             self::assertSame($committed, $this->rowCounts($other), 'A committed replay must not leave any row.');
             self::assertSame($participants, $this->participantRows($other), 'A replay must keep the stored participants unchanged.');
+            self::assertSame([], $this->blockedMutations($other, $otherEngine, $free), 'Every wait must end with the Host transaction.');
         } finally {
             foreach ([$other, $host] as $pdo) {
                 if ($pdo->inTransaction()) {
@@ -145,8 +155,9 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         }
     }
 
+    /** @param class-string<Throwable> $expected */
     #[DataProvider('hiddenParticipants')]
-    public function testReplayRejectsAHiddenExtraParticipant(string $operation, string $role, bool $newest): void
+    public function testReplayRejectsAHiddenExtraParticipant(string $operation, string $role, bool $newest, string $expected, string $message): void
     {
         $this->seed();
         $host = $this->session();
@@ -169,8 +180,9 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
             try {
                 $this->mutate($hostEngine, 'first', $operation, 'raced', 'raced');
                 self::fail('An operation with an extra stored participant must not be replayed.');
-            } catch (SlugIdempotencyConflictException $exception) {
-                self::assertSame('Idempotency participants do not match the requested operation.', $exception->getMessage());
+            } catch (SlugIdempotencyConflictException|SlugInvalidArgumentException $exception) {
+                self::assertSame($expected, $exception::class);
+                self::assertSame($message, $exception->getMessage());
             }
             $host->commit();
             self::assertSame($participants, $this->participantRows($writer));
@@ -181,38 +193,115 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         }
     }
 
-    /** @return iterable<string, array{string, string, bool}> */
+    /** @return iterable<string, array{string, string, bool, class-string<Throwable>, string}> */
     public static function hiddenParticipants(): iterable
     {
-        yield 'newest change' => ['change', 'SOURCE', true];
-        yield 'older change' => ['change', 'TARGET', false];
-        yield 'newest unchanged request' => ['unchanged', 'SOURCE', true];
-        yield 'newest assignment' => ['assign last', 'TARGET', true];
-        yield 'newest transition' => ['transition', 'SINGLE', true];
+        $mismatch = [SlugIdempotencyConflictException::class, 'Idempotency participants do not match the requested operation.'];
+        yield 'newest change' => ['change', 'SOURCE', true, ...$mismatch];
+        yield 'older change' => ['change', 'TARGET', false, ...$mismatch];
+        yield 'newest unchanged request' => ['unchanged', 'SOURCE', true, ...$mismatch];
+        yield 'newest assignment' => ['assign last', 'TARGET', true, ...$mismatch];
+        yield 'newest transition' => ['transition', 'SINGLE', true, ...$mismatch];
+        // The role column accepts any 16 ASCII characters. This value sorts after every other role.
+        $unknown = [SlugInvalidArgumentException::class, 'Unknown operation participant role.'];
+        yield 'newest change with the last possible role' => ['change', str_repeat("\x7F", 16), true, ...$unknown];
+        yield 'older change with the last possible role' => ['change', str_repeat("\x7F", 16), false, ...$unknown];
     }
 
-    public function testRepeatedReplaysOfTheNewestOperationDoNotBlockOtherScopes(): void
+    public function testRepeatedReplaysOfTheNewestOperationKeepTheAcceptedLimit(): void
     {
         $this->seed();
         $host = $this->session();
         $other = $this->session();
         $hostEngine = $this->engine($host);
+        $otherEngine = $this->engine($other);
         $this->mutate($hostEngine, 'first', 'change', 'latest', 'latest');
         $participants = $this->participantRows($other);
+        $accepted = $this->acceptedWaits($host, 'change', false, true);
         try {
             foreach ([1, 2] as $transaction) {
                 $host->beginTransaction();
                 foreach ([1, 2] as $attempt) {
                     self::assertTrue($this->mutate($hostEngine, 'first', 'change', 'latest', 'latest')->replayed);
                 }
-                self::assertSame([], $this->blockedMutations($other, $this->engine($other), 'second', []), "Transaction $transaction must not block.");
+                self::assertSame([], array_values(array_diff($this->blockedMutations($other, $otherEngine, 'second'), $accepted)));
                 $host->commit();
+                self::assertSame([], $this->blockedMutations($other, $otherEngine, 'second'), "Transaction $transaction must release every lock.");
             }
             self::assertSame($participants, $this->participantRows($other));
         } finally {
             if ($host->inTransaction()) {
                 $host->rollBack();
             }
+        }
+    }
+
+    #[DataProvider('replaysOfTheNewestOperation')]
+    public function testAReplayOfTheNewestOperationDoesNotWriteParticipants(string $operation, bool $stale): void
+    {
+        $this->seed();
+        $host = $this->recordingSession();
+        $hostEngine = $this->engine($host);
+        $reader = $this->session();
+        $host->beginTransaction();
+        try {
+            // The Host's own write runs the write probes and, for a stale replay, sets the snapshot.
+            if ($stale) {
+                $this->mutate($hostEngine, 'second', 'assign last', 'host', null);
+            }
+            $winner = $this->mutate($this->engine($this->session()), 'first', $operation, 'raced', 'raced');
+            if (! $stale) {
+                $host->commit();
+                $host->beginTransaction();
+                $this->mutate($hostEngine, 'second', 'assign last', 'host', null);
+            }
+            $participants = $this->participantRows($reader);
+            $before = $this->rowWrites($host);
+
+            $host->startRecording();
+            $replay = $this->mutate($hostEngine, 'first', $operation, 'raced', 'raced');
+            $statements = $host->recorded();
+            $after = $this->rowWrites($host);
+
+            self::assertTrue($replay->replayed);
+            self::assertEquals($winner, $replay->withReplayed(false));
+            self::assertSame($before, $after, 'The server must not update or delete any row.');
+            $writes = array_values(array_filter(
+                $statements,
+                static fn(string $sql): bool => preg_match('/^\s*SELECT\b/i', $sql) !== 1 && str_contains($sql, 'maa_slug_operation_bindings'),
+            ));
+            if (! $stale || $operation === 'change') {
+                self::assertSame([], $writes);
+            } else {
+                // Only the rejected insert of the replayed request can reveal this operation (DEC-020).
+                foreach ($writes as $sql) {
+                    self::assertStringStartsWith('INSERT INTO maa_slug_operation_bindings', $sql);
+                }
+            }
+            $verification = array_filter(
+                $statements,
+                static fn(string $sql): bool => str_contains($sql, 'FROM maa_slug_operation_bindings WHERE operation_id = :operation_id') && str_ends_with($sql, 'LOCK IN SHARE MODE'),
+            );
+            self::assertCount(1, $verification, 'The replay must read the complete current participant set.');
+
+            $host->commit();
+            self::assertSame($participants, $this->participantRows($reader));
+            $kept = $reader->query("SELECT COUNT(*) FROM maa_slug_bindings WHERE entity_key = 'z-host'");
+            self::assertNotFalse($kept);
+            self::assertSame(1, (int) $kept->fetchColumn(), 'The Host must keep its own write.');
+        } finally {
+            if ($host->inTransaction()) {
+                $host->rollBack();
+            }
+        }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function replaysOfTheNewestOperation(): iterable
+    {
+        foreach (['assign last', 'change', 'unchanged', 'adopt', 'transition'] as $operation) {
+            yield "$operation from a recent snapshot" => [$operation, false];
+            yield "$operation from an older snapshot" => [$operation, true];
         }
     }
 
@@ -229,7 +318,7 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
 
             $result = $this->mutate($hostEngine, 'first', 'change', 'later', 'later', 2);
             self::assertFalse($result->replayed);
-            self::assertSame([], $this->blockedMutations($other, $this->engine($other), 'second', []));
+            self::assertSame([], $this->blockedMutations($other, $this->engine($other), 'second'));
         } finally {
             if ($host->inTransaction()) {
                 $host->rollBack();
@@ -237,13 +326,16 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         }
     }
 
-    /** @return iterable<string, array{string, string, string}> */
-    public static function staleReplays(): iterable
+    /** @return iterable<string, array{string, string, string, bool, bool}> */
+    public static function replays(): iterable
     {
         foreach (['assign first', 'assign last', 'change', 'unchanged', 'adopt', 'transition'] as $operation) {
-            yield "$operation before the other Scope" => [$operation, 'first', 'second'];
-            yield "$operation after the other Scope" => [$operation, 'second', 'first'];
+            yield "newest $operation from an older snapshot before the other Scope" => [$operation, 'first', 'second', true, true];
+            yield "newest $operation from an older snapshot after the other Scope" => [$operation, 'second', 'first', true, true];
+            yield "newest $operation from a recent snapshot" => [$operation, 'first', 'second', false, true];
+            yield "older $operation from a recent snapshot" => [$operation, 'first', 'second', false, false];
         }
+        yield 'older change from an older snapshot' => ['change', 'first', 'second', true, false];
     }
 
     #[DataProvider('transactionOwners')]
@@ -323,42 +415,43 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
     }
 
     /**
-     * Lists the mutations that may wait after a stale replay on MySQL, as accepted in DEC-020.
+     * Lists the mutations that may wait while the Host transaction of a replay is open.
      *
-     * MySQL keeps the locks of a duplicate insert that finds a Binding created after the Host snapshot,
-     * or an earlier request that changed nothing. The tests permit this wait and do not require it. MariaDB
-     * does not wait in any of these cases.
+     * DEC-021: after a replay of the newest keyed operation, new keyed mutations may wait on both engines.
+     * DEC-020: on MySQL, a replay from an older snapshot may also block other mutations if the first
+     * execution created the Binding or changed nothing. The tests run every listed mutation and permit the
+     * wait without requiring it.
      *
      * @return list<string>
      */
-    private function acceptedWaits(PDO $pdo, string $operation): array
+    private function acceptedWaits(PDO $pdo, string $operation, bool $stale, bool $newest): array
     {
         $version = $pdo->query('SELECT VERSION()');
         self::assertNotFalse($version);
         $server = $version->fetchColumn();
         $version->closeCursor();
-        if ($operation === 'change' || (is_string($server) && str_contains($server, 'MariaDB'))) {
-            return [];
+        self::assertIsString($server);
+        $creating = ['assign first', 'assign last', 'adopt', 'transition'];
+        $keyed = array_map(static fn(string $name): string => "$name with a key", [...$creating, 'change']);
+        $accepted = $newest ? $keyed : [];
+        if ($stale && $operation !== 'change' && ! str_contains($server, 'MariaDB')) {
+            $accepted = [...$accepted, ...($operation === 'unchanged' ? $keyed : [...$creating, ...array_slice($keyed, 0, 4)])];
         }
-        $inserting = ['assign first', 'assign last', 'adopt', 'transition'];
-        $keyed = array_map(static fn(string $name): string => "$name with a key", $inserting);
 
-        return $operation === 'unchanged' ? [...$keyed, 'change with a key'] : [...$inserting, ...$keyed];
+        return array_values(array_unique($accepted));
     }
 
     /**
-     * @param list<string> $excluded
+     * Runs every mutation in the given Scope and returns those that reached the lock wait timeout.
+     *
      * @return list<string>
      */
-    private function blockedMutations(PDO $pdo, SlugEngine $engine, string $scope, array $excluded): array
+    private function blockedMutations(PDO $pdo, SlugEngine $engine, string $scope): array
     {
         $blocked = [];
         foreach (self::OPERATIONS as $operation) {
             foreach (['request', null] as $key) {
                 $name = $operation . ($key === null ? '' : ' with a key');
-                if (in_array($name, $excluded, true)) {
-                    continue;
-                }
                 $pdo->beginTransaction();
                 try {
                     $this->mutate($engine, $scope, $operation, 'free', $key);
@@ -372,28 +465,6 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         }
 
         return $blocked;
-    }
-
-    /**
-     * Runs one mutation that may wait. Only a lock timeout is acceptable, and success is equally valid.
-     *
-     * @param list<string> $accepted
-     */
-    private function exerciseAcceptedWait(PDO $pdo, SlugEngine $engine, string $scope, array $accepted): void
-    {
-        if ($accepted === []) {
-            return;
-        }
-        $before = $this->rowCounts($pdo);
-        $pdo->beginTransaction();
-        try {
-            $this->mutate($engine, $scope, str_replace(' with a key', '', $accepted[0]), 'accepted', str_ends_with($accepted[0], ' with a key') ? 'request' : null);
-        } catch (PDOException $exception) {
-            self::assertSame(1205, $exception->errorInfo[1] ?? null);
-        } finally {
-            $pdo->rollBack();
-        }
-        self::assertSame($before, $this->rowCounts($pdo));
     }
 
     /** @return list<mixed> */
@@ -427,6 +498,44 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         return (int) $statement->fetchColumn();
     }
 
+    /** @return array<string, int> Rows this session has asked the server to update or delete. */
+    private function rowWrites(PDO $pdo): array
+    {
+        $statement = $pdo->query("SHOW SESSION STATUS WHERE Variable_name IN ('Handler_update', 'Handler_delete')");
+        self::assertNotFalse($statement);
+        $counters = [];
+        foreach ($statement->fetchAll(PDO::FETCH_NUM) as $row) {
+            self::assertIsArray($row);
+            self::assertIsString($row[0]);
+            self::assertIsNumeric($row[1]);
+            $counters[$row[0]] = (int) $row[1];
+        }
+        self::assertCount(2, $counters);
+
+        return $counters;
+    }
+
+    private function recordingSession(): StatementRecordingPdo
+    {
+        $configuration = $this->testConfiguration();
+        $pdo = new StatementRecordingPdo(
+            sprintf(
+                'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+                $configuration['SLUG_TEST_DB_HOST'],
+                (int) $configuration['SLUG_TEST_DB_PORT'],
+                $configuration['SLUG_TEST_DB_NAME'],
+            ),
+            $configuration['SLUG_TEST_DB_USER'],
+            $configuration['SLUG_TEST_DB_PASSWORD'],
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false],
+        );
+        $pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_bin');
+        $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $pdo->exec('SET SESSION innodb_lock_wait_timeout = 1');
+
+        return $pdo;
+    }
+
     private function session(): PDO
     {
         $pdo = $this->newTestConnection();
@@ -454,5 +563,45 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
     private function scope(string $namespace): ScopeProfileRequestDTO
     {
         return new ScopeProfileRequestDTO(new SlugScope($namespace, null, null), new SlugProfileKey('ascii-v1'));
+    }
+}
+
+/** Real PDO connection that records every statement text it receives. */
+final class StatementRecordingPdo extends PDO
+{
+    /** @var list<string> */
+    private array $statements = [];
+
+    public function startRecording(): void
+    {
+        $this->statements = [];
+    }
+
+    /** @return list<string> */
+    public function recorded(): array
+    {
+        return $this->statements;
+    }
+
+    /** @param array<array-key, mixed> $options */
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        $this->statements[] = $query;
+
+        return parent::prepare($query, $options);
+    }
+
+    public function exec(string $statement): int|false
+    {
+        $this->statements[] = $statement;
+
+        return parent::exec($statement);
+    }
+
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+    {
+        $this->statements[] = $query;
+
+        return $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
     }
 }

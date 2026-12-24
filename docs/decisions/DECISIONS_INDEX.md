@@ -6,7 +6,7 @@ It is a discovery registry only. It is not a Decision Record, does not duplicate
 
 ## Current State
 
-The active decisions cover profile compatibility and generated candidates, RC contract compatibility, PHP compatibility, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations and write probes by transaction owner, the accepted MySQL wait after a stale replay, owned rollback confirmation, the reservation policy transaction guard, Unicode NFC closure, public enum case naming, package transaction coordination alongside Stable Persistence, and verification of distributed releases.
+The active decisions cover profile compatibility and generated candidates, RC contract compatibility, PHP compatibility, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations and write probes by transaction owner, the accepted waits after a replay from an older snapshot on MySQL and after a replay of the newest operation, owned rollback confirmation, the reservation policy transaction guard, Unicode NFC closure, public enum case naming, package transaction coordination alongside Stable Persistence, and verification of distributed releases.
 
 ## Registered Decisions
 
@@ -32,3 +32,4 @@ The active decisions cover profile compatibility and generated candidates, RC co
 | `DEC-018` | Reservation Policy Transaction Guard | `ACTIVE` | `/` — Transaction continuity across Host reservation policy calls | [DEC-018_RESERVATION_POLICY_TRANSACTION_GUARD.md](DEC-018_RESERVATION_POLICY_TRANSACTION_GUARD.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 10.3, 12 | — | — |
 | `DEC-019` | Write Probes by Transaction Owner | `ACTIVE` | `/` — Write verification by transaction owner, query verification, and consistent availability | [DEC-019_TRANSACTION_OWNER_WRITE_PROBES.md](DEC-019_TRANSACTION_OWNER_WRITE_PROBES.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 10, 12 | `DEC-009` | — |
 | `DEC-020` | MySQL Wait after a Stale Replay | `ACTIVE` | `/` — Cross-Scope waits after an idempotent replay from an older Host snapshot | [DEC-020_MYSQL_STALE_REPLAY_WAIT.md](DEC-020_MYSQL_STALE_REPLAY_WAIT.md) | `SLUG_PACKAGE_REFERENCE.md` §9 | — | — |
+| `DEC-021` | Wait after a Replay of the Newest Operation | `ACTIVE` | `/` — Complete participant verification and cross-Scope waits after a replay of the newest keyed operation | [DEC-021_NEWEST_OPERATION_REPLAY_WAIT.md](DEC-021_NEWEST_OPERATION_REPLAY_WAIT.md) | `SLUG_PACKAGE_REFERENCE.md` §9 | — | — |
