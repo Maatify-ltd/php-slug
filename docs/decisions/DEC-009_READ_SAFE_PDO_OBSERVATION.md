@@ -3,10 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Decision ID | `DEC-009` |
-| Status | `ACTIVE` |
+| Status | `SUPERSEDED` |
 | Scope | `/` — PDO capability verification and advisory availability reads |
 | Date | `2026-11-18` |
 | Decision authority | The repository owner authorized remediation of the four audit findings at `20fcc88`, preserving lock order and Host transaction ownership. |
+| Superseded by | [DEC-019](DEC-019_TRANSACTION_OWNER_WRITE_PROBES.md) |
 
 ## Context
 

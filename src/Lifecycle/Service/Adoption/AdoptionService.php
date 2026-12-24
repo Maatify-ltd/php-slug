@@ -153,10 +153,9 @@ final readonly class AdoptionService
         return $this->transactions->run(function () use ($operation, $eventType, $role, $identity, $slug, $originalOccurredAt, $expectedRevision, $audit, $currentAdoption, $fingerprint): AdoptionResultDTO {
             $scope = $this->registry->ensureScope($identity->scopeProfile->scope, $identity->scopeProfile->expectedProfileKey);
             $scope = $this->registry->lockScope($scope->scope, $scope->profileKey);
-            $record = $this->registry->findBindingRecord($scope, $identity->entity, true);
-            if ($record === null && $currentAdoption) {
-                $record = $this->registry->lockOrCreateBindingRecord($scope, $identity->entity);
-            }
+            $record = $currentAdoption
+                ? $this->registry->lockOrCreateBindingRecord($scope, $identity->entity)
+                : $this->registry->findBindingRecord($scope, $identity->entity, true);
             if ($record === null) {
                 throw new SlugNotFoundException('Historical or alias adoption requires an existing Binding.');
             }
@@ -298,7 +297,7 @@ final readonly class AdoptionService
         if ($audit->idempotencyKey === null) {
             return null;
         }
-        $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey, true);
+        $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey);
         $key = $existing === null ? $this->operationKeys->create('Unable to allocate an adoption operation key.') : $existing->operationKey;
 
         return $this->operations->reserve(

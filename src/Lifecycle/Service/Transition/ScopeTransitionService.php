@@ -123,20 +123,17 @@ final readonly class ScopeTransitionService
 
             $sourceRecord = null;
             $targetRecord = null;
-            $targetWasPresent = false;
             $targetCreated = false;
             foreach ($bindingScopes as $scope) {
-                $record = $this->registry->findBindingRecord($scope, $command->source->entity, true);
                 if ($scope->id === $sourceScope->id) {
-                    if ($record === null) {
+                    $sourceRecord = $this->registry->findBindingRecord($scope, $command->source->entity, true);
+                    if ($sourceRecord === null) {
                         throw new SlugNotFoundException('The transition source Binding was not found.');
                     }
-                    $sourceRecord = $record;
                     continue;
                 }
 
-                $targetWasPresent = $record !== null;
-                $targetRecord = $record ?? $this->registry->lockOrCreateBindingRecord($scope, $command->source->entity);
+                $targetRecord = $this->registry->lockOrCreateBindingRecord($scope, $command->source->entity);
                 $targetCreated = $targetRecord->createdInCurrentTransaction;
             }
             if ($sourceRecord === null || $targetRecord === null) {
@@ -144,12 +141,11 @@ final readonly class ScopeTransitionService
             }
             $targetIdentity = new BindingIdentityDTO($command->targetScope, $command->source->entity);
 
-            $existing = $this->existingOperation([$sourceRecord->id, $targetRecord->id], $command->audit);
-            if ($targetWasPresent && $existing === null) {
+            // An existing target is either a replay or a conflict, so that decision needs a
+            // current read. A new target cannot take part in an earlier operation.
+            $existing = $this->existingOperation([$sourceRecord->id, $targetRecord->id], $command->audit, ! $targetCreated);
+            if (! $targetCreated && $existing === null) {
                 throw new SlugRevisionConflictException('The transition target Binding must be absent at first execution.');
-            }
-            if (! $targetWasPresent && ! $targetCreated && $existing === null) {
-                throw new SlugRevisionConflictException('The transition target Binding was created by another operation.');
             }
 
             $reservation = $this->reserve(
@@ -409,13 +405,13 @@ final readonly class ScopeTransitionService
     }
 
     /** @param list<int> $bindingIds */
-    private function existingOperation(array $bindingIds, AuditContextDTO $audit): ?OperationRecord
+    private function existingOperation(array $bindingIds, AuditContextDTO $audit, bool $current): ?OperationRecord
     {
         if ($audit->idempotencyKey === null) {
             return null;
         }
         foreach ($bindingIds as $bindingId) {
-            $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey, true);
+            $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey, $current);
             if ($existing !== null) {
                 return $existing;
             }

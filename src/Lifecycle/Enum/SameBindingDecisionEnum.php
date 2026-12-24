@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Maatify\Slug\Lifecycle\Enum;
 
-/** Outcomes used when a candidate already belongs to the requesting binding. */
+/**
+ * Outcomes used when a candidate already belongs to the requesting binding.
+ *
+ * @internal
+ */
 enum SameBindingDecisionEnum: string
 {
     case NoMatch = 'NO_MATCH';

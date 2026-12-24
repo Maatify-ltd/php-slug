@@ -10,6 +10,7 @@ use PDOStatement;
 use Maatify\Slug\Canonicalization\Exception\SlugRuntimeCompatibilityException;
 use Maatify\Slug\Lifecycle\Exception\SlugUnsupportedDriverException;
 use Maatify\Slug\Lifecycle\Exception\SlugPersistenceInvariantException;
+use Maatify\Slug\Lifecycle\Exception\SlugTransactionParticipationException;
 use Maatify\Slug\Lifecycle\Repository\CapabilityGuardInterface;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Schema\PdoSchemaVerifier;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoRowHydrator;
@@ -20,6 +21,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
 {
     private ?string $verifiedDatabase = null;
     private bool $mutationCapabilitiesVerified = false;
+    private bool $hostMutationVerified = false;
     private bool $snapshotIsolationAvailable = true;
 
     /** Stores the injected PDO connection without creating hidden connections. */
@@ -58,6 +60,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         if ($this->verifiedDatabase !== $database) {
             $this->verifiedDatabase = null;
             $this->mutationCapabilitiesVerified = false;
+            $this->hostMutationVerified = false;
         }
         if ($database === null) {
             throw new SlugRuntimeCompatibilityException('The Host PDO session must select a database.');
@@ -69,6 +72,9 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
             try {
                 (new PdoSchemaVerifier($this->pdo))->assertRegistryLockProjection();
             } catch (Throwable $throwable) {
+                if ($throwable instanceof PDOException && self::isTransactionFailure($throwable)) {
+                    throw $throwable;
+                }
                 throw new SlugRuntimeCompatibilityException('The Registry lock projection is unavailable or incompatible.', 0, $throwable);
             }
             $this->verifiedDatabase = $database;
@@ -76,15 +82,21 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         if ($forMutation) {
             $this->assertCurrentLockingReads();
             $this->assertForeignKeyChecksEnabled();
-            if (! $this->mutationCapabilitiesVerified) {
+            $hostTransaction = $this->pdo->inTransaction();
+            if (! $this->mutationCapabilitiesVerified && ! ($hostTransaction && $this->hostMutationVerified)) {
                 try {
                     (new PdoSchemaVerifier($this->pdo))->assertMutationStructure();
                 } catch (SlugPersistenceInvariantException $exception) {
                     throw new SlugRuntimeCompatibilityException('The installed Slug write schema is incompatible.', 0, $exception);
                 }
                 $this->assertTransactionAndSavepointCapabilities();
-                $this->probeInstalledSchemaCapabilities();
-                $this->mutationCapabilitiesVerified = true;
+                if ($hostTransaction) {
+                    $this->probeDuplicateRejection();
+                    $this->hostMutationVerified = true;
+                } else {
+                    $this->probeInstalledSchemaCapabilities();
+                    $this->mutationCapabilitiesVerified = true;
+                }
             }
         }
     }
@@ -334,25 +346,82 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         }
     }
 
-    /** Probes installed-table constraints without leaving rows behind. */
+    /**
+     * Proves duplicate rejection inside a Host transaction without rolling back an inserted row.
+     *
+     * InnoDB keeps the locks of an insert rolled back to a savepoint, including the end of the
+     * index where other sessions insert, until the Host transaction ends. Duplicating the primary
+     * key of the permanent projection marker inserts nothing and takes only a shared row lock.
+     * A savepoint discards the row if the server accepts it, so the Host cannot commit it.
+     */
+    private function probeDuplicateRejection(): void
+    {
+        $marker = $this->pdo->query(
+            'SELECT id FROM maa_slug_registry_lock_keys WHERE scope_id = 0 AND scope_end = 0 '
+            . "AND binding_partition = 0 AND key_kind = 2 AND slug = ''",
+        );
+        $markerId = $marker === false ? false : self::fetchColumnAndClose($marker);
+        $insert = $markerId === false ? false : $this->pdo->prepare(
+            'INSERT INTO maa_slug_registry_lock_keys (id, scope_id, scope_end, binding_partition, key_kind, slug) '
+            . "VALUES (:id, 0, 0, 0, 2, '')",
+        );
+        if ($insert === false) {
+            throw new SlugRuntimeCompatibilityException('Package schema is not writable with native prepares.');
+        }
+        $savepoint = $this->savepointName('duplicate');
+        $this->exec($this->pdo, sprintf('SAVEPOINT %s', $savepoint), 'Savepoints are required for caller-owned transactions.');
+        $rejected = false;
+        $failure = null;
+        try {
+            $insert->execute(['id' => $markerId]);
+        } catch (PDOException $exception) {
+            if (self::errorNumberIs($exception, 1213)) {
+                // The server has already rolled back the Host transaction together with this savepoint.
+                throw $exception;
+            }
+            $rejected = PdoDuplicateClassifier::matches($exception, 'maa_slug_registry_lock_keys', 'PRIMARY');
+            $failure = $exception;
+        } catch (Throwable $throwable) {
+            // A wrapped statement can write the row and then throw its own exception type.
+            $failure = $throwable;
+        }
+
+        try {
+            if (! $rejected) {
+                // The insert was accepted or failed for another reason, so discard anything it wrote.
+                $this->exec($this->pdo, sprintf('ROLLBACK TO SAVEPOINT %s', $savepoint), 'Capability probe rollback to savepoint failed.');
+            }
+            $this->exec($this->pdo, sprintf('RELEASE SAVEPOINT %s', $savepoint), 'Capability probe savepoint release failed.');
+        } catch (SlugRuntimeCompatibilityException $cleanupFailure) {
+            throw new SlugTransactionParticipationException(
+                'Unable to confirm rollback of the schema capability probe.',
+                0,
+                $rejected || $failure === null ? $cleanupFailure : $failure,
+            );
+        }
+
+        if ($rejected) {
+            return;
+        }
+        if ($failure !== null && (! $failure instanceof PDOException || self::isTransactionFailure($failure))) {
+            throw $failure;
+        }
+        throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.', 0, $failure);
+    }
+
+    /** Probes installed-table constraints in a package-owned transaction that is always rolled back. */
     private function probeInstalledSchemaCapabilities(): void
     {
-        $outerTransaction = $this->pdo->inTransaction();
         $startedTransaction = false;
-        $savepoint = $this->savepointName('schema');
         $namespace = '__cap_' . strtolower(bin2hex(random_bytes(8)));
         $now = '2026-01-01 00:00:00.123456';
         $failure = null;
 
         try {
-            if ($outerTransaction) {
-                $this->exec($this->pdo, sprintf('SAVEPOINT %s', $savepoint), 'Unable to establish schema capability savepoint.');
-            } else {
-                if (! $this->pdo->beginTransaction()) {
-                    throw new SlugRuntimeCompatibilityException('Unable to begin schema capability probe.');
-                }
-                $startedTransaction = true;
+            if (! $this->pdo->beginTransaction()) {
+                throw new SlugRuntimeCompatibilityException('Unable to begin schema capability probe.');
             }
+            $startedTransaction = true;
 
             $insert = $this->pdo->prepare(
                 'INSERT INTO maa_slug_scopes (namespace, locale_key, context_key, profile_key, created_at, updated_at) '
@@ -396,6 +465,9 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
                 $insert->execute(['namespace' => $namespace, 'created_at' => $now, 'updated_at' => $now]);
                 throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.');
             } catch (PDOException $exception) {
+                if (self::isTransactionFailure($exception)) {
+                    throw $exception;
+                }
                 if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_scopes', 'uk_scope_identity')) {
                     throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.', 0, $exception);
                 }
@@ -418,6 +490,9 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
                 ]);
                 throw new SlugRuntimeCompatibilityException('Package foreign-key enforcement is unavailable.');
             } catch (PDOException $exception) {
+                if (self::isTransactionFailure($exception)) {
+                    throw $exception;
+                }
                 if (! self::errorNumberIs($exception, 1452) || ! self::errorMentions($exception, 'fk_binding_scope')) {
                     throw new SlugRuntimeCompatibilityException('Package foreign-key enforcement is unavailable.', 0, $exception);
                 }
@@ -425,12 +500,17 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         } catch (SlugRuntimeCompatibilityException $exception) {
             $failure = $exception;
         } catch (Throwable $throwable) {
-            $failure = new SlugRuntimeCompatibilityException('The installed package schema does not satisfy the Slug capability contract.', 0, $throwable);
+            $failure = $throwable instanceof PDOException && self::isTransactionFailure($throwable)
+                ? $throwable
+                : new SlugRuntimeCompatibilityException('The installed package schema does not satisfy the Slug capability contract.', 0, $throwable);
         }
 
         try {
-            $this->cleanupProbeTransaction($outerTransaction, $startedTransaction, $savepoint);
+            $this->cleanupProbeTransaction(false, $startedTransaction, '');
         } catch (Throwable $cleanupFailure) {
+            if ($failure instanceof PDOException) {
+                throw new SlugTransactionParticipationException('Unable to confirm rollback of the schema capability probe.', 0, $failure);
+            }
             if ($failure !== null) {
                 throw new SlugRuntimeCompatibilityException(
                     'Schema capability probing failed and its transaction cleanup also failed: ' . $cleanupFailure->getMessage(),
@@ -498,7 +578,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         }
     }
 
-    /** Builds a deterministic safe savepoint name for capability probes. */
+    /** Builds a random savepoint name that is safe in SQL for capability probes. */
     private function savepointName(string $prefix): string
     {
         try {
@@ -508,7 +588,13 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         }
     }
 
-    /** Checks a driver exception's numeric code through its throwable chain. */
+    /** Reports a lock timeout or deadlock, which says nothing about the installed schema. */
+    private static function isTransactionFailure(PDOException $exception): bool
+    {
+        return self::errorNumberIs($exception, 1205) || self::errorNumberIs($exception, 1213);
+    }
+
+    /** Checks the numeric driver code of the given exception. */
     private static function errorNumberIs(PDOException $exception, int $expected): bool
     {
         $errorInfo = $exception->errorInfo;
@@ -519,7 +605,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
         return (is_int($actual) && $actual === $expected) || (is_string($actual) && $actual === (string) $expected);
     }
 
-    /** Checks a driver exception message through its throwable chain. */
+    /** Checks the message of the given exception without regard to case. */
     private static function errorMentions(PDOException $exception, string $needle): bool
     {
         return str_contains(strtolower($exception->getMessage()), strtolower($needle));

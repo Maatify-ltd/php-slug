@@ -61,7 +61,7 @@
 composer require maatify/php-slug:1.0.0-rc.3@RC
 ~~~
 
-**الترقية من RC.2.** تحقّق أولًا من أن إصدار PHP يطابق المتطلبات أعلاه. أوقف حركة Slug وطبّق الترحيل الإضافي `003_registry_lock_projection.sql` قبل تشغيل مسار التخزين في RC.3. اتبع [دليل ترقية قاعدة البيانات](schema/mysql/README.md#installation-and-upgrade) لاستكمال ملء البيانات والتحقق. حدّث استيرادات أنواع الترقيم من اعتماد `maatify/persistence` السابق إلى [أنواع `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination).
+**الترقية من RC.2.** تحقّق أولًا من أن إصدار PHP يطابق المتطلبات أعلاه. أوقف حركة Slug وطبّق الترحيل الإضافي `003_registry_lock_projection.sql` قبل تشغيل مسار التخزين في RC.3. اتبع [دليل ترقية قاعدة البيانات](schema/mysql/README.md#installation-and-upgrade) لاستكمال ملء البيانات والتحقق. حدّث استيرادات أنواع الترقيم من اعتماد `maatify/persistence` السابق إلى [أنواع `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination). استبدل حالات الـenums المكتوبة بحروف كبيرة بأسمائها الجديدة بصيغة PascalCase، مثل `BindingStatusEnum::ACTIVE` التي أصبحت `BindingStatusEnum::Active`. القيم المخزنة لم تتغير. يسرد [CHANGELOG](CHANGELOG.md) كل التغييرات الكاسرة.
 
 ## الترقية من تجربة Persistence RC.2
 
