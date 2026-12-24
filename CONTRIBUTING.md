@@ -136,7 +136,17 @@ port, readiness probe, process environment, diagnostics, and teardown as the oth
 boundaries. Its CLI requires a disposable database with a name ending in `_test` and
 refuses a database with any pre-existing Slug tables or views.
 
-### 5. Workflow Linting and Diff Checks
+### 5. macOS runtime portability
+
+CI repeats the Canonicalization, Unicode, and runtime checks on macOS. Run them with the installed dependencies:
+
+```bash
+bash tools/ci/run-gate.sh runtime-portability-checks
+```
+
+A pull request skips the macOS job only when every changed path is listed as irrelevant in `tools/ci/runtime-portability-relevance.sh`: Markdown under `docs/`, the listed root documents, and the existing schema scripts. Any other path requires the job, including every path under `src/` and `tests/`. Pushes to `main` and the integration branches always run it. A required macOS job that fails or gets no runner fails `CI Gate (stable)`. See [DEC-022](https://github.com/Maatify-ltd/php-slug/blob/main/docs/decisions/DEC-022_MACOS_CHECK_RELEVANCE.md).
+
+### 6. Workflow Linting and Diff Checks
 
 Lint GitHub workflows:
 ```bash
@@ -148,7 +158,7 @@ bash tools/ci/run-gate.sh whitespace BASE...HEAD
 ```
 Replace `BASE...HEAD` with your specific base and head branches (e.g., `main...HEAD`).
 
-### 6. Release Artifact Verification
+### 7. Release Artifact Verification
 
 Run the same command as CI from a clean repository checkout. Both modes require Bash, Git, PHP with DOM, and [cmark-gfm 0.29.0.gfm.13](https://github.com/github/cmark-gfm/releases/tag/0.29.0.gfm.13) to parse release metadata. The CI installer checks the pinned source archive and builds the tool into a local directory. To use it locally, have `curl`, `shasum`, `tar`, CMake, a C/C++ compiler, and a build tool such as Make available.
 

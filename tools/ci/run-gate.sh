@@ -205,6 +205,7 @@ latest_quality() {
     syntax
     phpstan
     style
+    php tools/ci/test-runtime-portability-relevance.php
     audit
 }
 
@@ -259,12 +260,32 @@ runtime_portability() {
             echo "UNICODE_VERSION=UNAVAILABLE" . PHP_EOL;
         }
     '
-    vendor/bin/phpunit --configuration phpunit.xml.dist --do-not-cache-result \
+    runtime_portability_checks
+}
+
+runtime_portability_checks() {
+    require_command php
+    local php_options=()
+    if [[ -n "${SLUG_PORTABILITY_PREPEND:-}" ]]; then
+        php_options=(-d "auto_prepend_file=$SLUG_PORTABILITY_PREPEND")
+    fi
+    php ${php_options[@]+"${php_options[@]}"} vendor/bin/phpunit --configuration phpunit.xml.dist --do-not-cache-result \
         tests/Unit/Profile/RuntimeCompatibilityTest.php \
         tests/Unit/Canonicalization/ProfileCanonicalizationTest.php \
         tests/Unit/Canonicalization/UnicodeNfcClosureTest.php \
         tests/Unit/Validation/ProfileInputValidationTest.php
-    php examples/canonicalization.php
+    php ${php_options[@]+"${php_options[@]}"} examples/canonicalization.php
+}
+
+runtime_portability_relevance() {
+    local comparison_range="${1:-}"
+    if [[ "$comparison_range" != *...* ]]; then
+        echo 'Runtime portability relevance requires a committed comparison range such as BASE_SHA...HEAD_SHA.' >&2
+        exit 1
+    fi
+    local changed
+    changed="$(git diff --name-only --no-renames "$comparison_range")"
+    printf '%s' "$changed" | bash tools/ci/runtime-portability-relevance.sh
 }
 
 usage() {
@@ -293,6 +314,8 @@ Gates:
   release-artifact SHA ""     Verify there is no active release target
   examples-smoke   All maintained standalone examples; persisted examples use the canonical Compose lifecycle
   runtime-portability Latest dependencies, runtime diagnostics, focused portability tests, and stateless example
+  runtime-portability-checks Focused portability tests and stateless example with the installed dependencies
+  runtime-portability-relevance BASE...HEAD  Print whether the committed changes require runtime-portability
 USAGE
     exit 2
 }
@@ -319,5 +342,7 @@ case "$gate" in
     release-artifact) shift; bash tools/ci/verify-release-artifact.sh "$@" ;;
     examples-smoke) examples_smoke ;;
     runtime-portability) runtime_portability ;;
+    runtime-portability-checks) runtime_portability_checks ;;
+    runtime-portability-relevance) runtime_portability_relevance "${2:-}" ;;
     *) usage ;;
 esac
