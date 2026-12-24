@@ -9,6 +9,12 @@ $expectedMinor = $argv[1] ?? '';
 $actualMinor = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
 
 printf("PHP_VERSION=%s PHP_VERSION_ID=%d\n", PHP_VERSION, PHP_VERSION_ID);
+// Diagnostic evidence of runtime diversity between lanes (DEC-023), not a support condition.
+printf(
+    "INTL_ICU_VERSION=%s UNICODE_VERSION=%s\n",
+    defined('INTL_ICU_VERSION') ? INTL_ICU_VERSION : 'UNAVAILABLE',
+    class_exists(IntlChar::class) ? implode('.', IntlChar::getUnicodeVersion()) : 'UNAVAILABLE',
+);
 
 if (! in_array($expectedMinor, $supportedMinors, true)) {
     fwrite(STDERR, 'Specify a supported PHP minor: ' . implode(', ', $supportedMinors) . ".\n");

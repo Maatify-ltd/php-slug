@@ -136,15 +136,15 @@ port, readiness probe, process environment, diagnostics, and teardown as the oth
 boundaries. Its CLI requires a disposable database with a name ending in `_test` and
 refuses a database with any pre-existing Slug tables or views.
 
-### 5. macOS runtime portability
+### 5. Runtime portability
 
-CI repeats the Canonicalization, Unicode, and runtime checks on macOS. Run them with the installed dependencies:
+CI repeats the Canonicalization, Unicode, and runtime checks with Homebrew PHP on Linux. That PHP links a different ICU version from the other CI jobs. Run the same gate locally with any supported PHP:
 
 ```bash
-bash tools/ci/run-gate.sh runtime-portability-checks
+bash tools/ci/run-gate.sh runtime-portability
 ```
 
-A pull request skips the macOS job only when every changed path is listed as irrelevant in `tools/ci/runtime-portability-relevance.sh`: Markdown under `docs/`, the listed root documents, and the existing schema scripts. Any other path requires the job, including every path under `src/` and `tests/`. Pushes to `main` and the integration branches always run it. A required macOS job that fails or gets no runner fails `CI Gate (stable)`. See [DEC-022](https://github.com/Maatify-ltd/php-slug/blob/main/docs/decisions/DEC-022_MACOS_CHECK_RELEVANCE.md).
+The gate updates the installed dependencies to their latest compatible versions. The CI job is required on every pull request and push. See [DEC-023](https://github.com/Maatify-ltd/php-slug/blob/main/docs/decisions/DEC-023_LINUX_RUNTIME_PORTABILITY.md).
 
 ### 6. Workflow Linting and Diff Checks
 

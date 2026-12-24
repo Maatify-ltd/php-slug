@@ -208,39 +208,10 @@ jobs:
           COMPOSER_NO_AUDIT: '0'
         run: bash tools/ci/run-gate.sh examples-smoke
 
-  # GitHub often has no free macOS runner. A pull request that cannot affect this check skips it.
-  # Every push to an integration branch runs it.
-  portability-relevance:
-    name: Runtime portability relevance
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      relevant: ${{ steps.detect.outputs.relevant }}
-    steps:
-      - name: Checkout current commit and comparison history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-      - name: Detect whether the change requires the macOS check
-        id: detect
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          CI_COMPARISON_RANGE: ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          relevant=true
-          if [[ "$EVENT_NAME" == pull_request ]]; then
-            relevant="$(bash tools/ci/run-gate.sh runtime-portability-relevance "$CI_COMPARISON_RANGE")"
-          fi
-          echo "Runtime portability check required: $relevant"
-          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
-
+  # Homebrew PHP links a different ICU version from the PHP that setup-php installs. See DEC-023.
   runtime-portability:
-    name: Runtime portability on macOS / PHP 8.5
-    needs: portability-relevance
-    if: ${{ needs.portability-relevance.outputs.relevant == 'true' }}
-    runs-on: macos-15
+    name: Runtime portability on Homebrew PHP 8.5
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout current commit
@@ -255,8 +226,9 @@ jobs:
           HOMEBREW_FORCE_API_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
-          brew install --force-bottle homebrew/core/php@8.5
-          printf '%s\n' "$(brew --prefix homebrew/core/php@8.5)/bin" >> "$GITHUB_PATH"
+          brew=/home/linuxbrew/.linuxbrew/bin/brew
+          "$brew" install --force-bottle homebrew/core/php@8.5
+          printf '%s\n' "$("$brew" --prefix homebrew/core/php@8.5)/bin" >> "$GITHUB_PATH"
       - name: Verify the installed Stable PHP patch
         run: bash tools/ci/run-gate.sh php-runtime "8.5"
       - name: Install Composer 2.10.3
@@ -365,7 +337,6 @@ jobs:
       - examples-smoke
       - workflow-lint
       - whitespace
-      - portability-relevance
       - runtime-portability
       - release-artifact
     runs-on: ubuntu-24.04
@@ -381,8 +352,6 @@ jobs:
           EXAMPLES_SMOKE: ${{ needs.examples-smoke.result }}
           WORKFLOW_LINT: ${{ needs.workflow-lint.result }}
           WHITESPACE: ${{ needs.whitespace.result }}
-          PORTABILITY_RELEVANCE: ${{ needs.portability-relevance.result }}
-          PORTABILITY_RELEVANT: ${{ needs.portability-relevance.outputs.relevant }}
           RUNTIME_PORTABILITY: ${{ needs.runtime-portability.result }}
           RELEASE_ARTIFACT: ${{ needs.release-artifact.result }}
         run: |
@@ -396,7 +365,6 @@ jobs:
             "examples-smoke:$EXAMPLES_SMOKE" \
             "workflow-lint:$WORKFLOW_LINT" \
             "whitespace:$WHITESPACE" \
-            "portability-relevance:$PORTABILITY_RELEVANCE" \
             "release-artifact:$RELEASE_ARTIFACT"; do
             job="${result%%:*}"
             status="${result##*:}"
@@ -405,14 +373,8 @@ jobs:
               exit 1
             fi
           done
-          case "$PORTABILITY_RELEVANT:$RUNTIME_PORTABILITY" in
-            true:success) ;;
-            false:skipped)
-              echo 'The change cannot affect runtime-portability, so the job was skipped.'
-              ;;
-            *)
-              echo "Required CI job runtime-portability ended with unexpected status: $RUNTIME_PORTABILITY (relevant: $PORTABILITY_RELEVANT)" >&2
-              exit 1
-              ;;
-          esac
+          if [[ "$RUNTIME_PORTABILITY" != success ]]; then
+            echo "Required CI job runtime-portability ended with unexpected status: $RUNTIME_PORTABILITY" >&2
+            exit 1
+          fi
           echo 'All required upstream jobs passed.'
