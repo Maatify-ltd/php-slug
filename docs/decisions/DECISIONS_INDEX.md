@@ -8,7 +8,7 @@ It is a discovery registry only. It is not a Decision Record, does not duplicate
 
 The active decisions cover profile compatibility and generated candidates, RC contract compatibility, PHP compatibility, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations, owned rollback confirmation, Unicode NFC closure, public enum case naming, package transaction coordination alongside Stable Persistence, and verification of distributed releases.
 
-The active decisions also cover when pull requests require the macOS runtime check.
+The active decisions also cover the required runtime portability check on a second ICU version.
 
 ## Registered Decisions
 
@@ -30,6 +30,7 @@ The active decisions also cover when pull requests require the macOS runtime che
 | `DEC-014` | PascalCase Public Enum Cases | `ACTIVE` | `/` — Case names of the public enums | [DEC-014_PASCALCASE_ENUM_CASES.md](DEC-014_PASCALCASE_ENUM_CASES.md) | `SLUG_PACKAGE_REFERENCE.md` §6.3 | — | — |
 | `DEC-015` | Package Transaction Coordination with Stable Persistence | `ACTIVE` | `/` — Local transaction, savepoint, and matched-update mechanisms alongside Stable Persistence | [DEC-015_PACKAGE_TRANSACTION_COORDINATION.md](DEC-015_PACKAGE_TRANSACTION_COORDINATION.md) | `SLUG_PACKAGE_REFERENCE.md` §9 | — | — |
 | `DEC-016` | Technical PHP Compatibility with Stable Persistence | `SUPERSEDED` | `/` — PHP constraint and shared management pagination dependency | [DEC-016_PHP_TECHNICAL_COMPATIBILITY.md](DEC-016_PHP_TECHNICAL_COMPATIBILITY.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 | `DEC-013` | `DEC-017` |
-| `DEC-022` | macOS Check Relevance | `ACTIVE` | `/` — When a pull request requires the macOS runtime portability check | [DEC-022_MACOS_CHECK_RELEVANCE.md](DEC-022_MACOS_CHECK_RELEVANCE.md) | `CONTRIBUTING.md` §5 and `.github/workflows/ci.yml` | — | — |
+| `DEC-022` | macOS Check Relevance | `SUPERSEDED` | `/` — When a pull request requires the macOS runtime portability check | [DEC-022_MACOS_CHECK_RELEVANCE.md](DEC-022_MACOS_CHECK_RELEVANCE.md) | `CONTRIBUTING.md` §5 and `.github/workflows/ci.yml` | — | `DEC-023` |
+| `DEC-023` | Linux Runtime Portability Check | `ACTIVE` | `/` — Platform and obligation of the runtime portability check | [DEC-023_LINUX_RUNTIME_PORTABILITY.md](DEC-023_LINUX_RUNTIME_PORTABILITY.md) | `CONTRIBUTING.md` §5 and `.github/workflows/ci.yml` | `DEC-022` | — |
 | `DEC-018` | Reservation Policy Transaction Guard | `ACTIVE` | `/` — Transaction continuity across Host reservation policy calls | [DEC-018_RESERVATION_POLICY_TRANSACTION_GUARD.md](DEC-018_RESERVATION_POLICY_TRANSACTION_GUARD.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 10.3, 12 | — | — |
 | `DEC-017` | Release Candidate Contract Compatibility | `ACTIVE` | `/` — RC contract compatibility boundary, PHP constraint, and shared management pagination dependency | [DEC-017_RC_CONTRACT_COMPATIBILITY.md](DEC-017_RC_CONTRACT_COMPATIBILITY.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 and `CHANGELOG.md` | `DEC-016` | — |
