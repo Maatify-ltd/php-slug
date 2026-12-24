@@ -283,7 +283,7 @@ jobs:
     timeout-minutes: 10
     env:
       RELEASE_ARTIFACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      RELEASE_ARTIFACT_TARGET: '1.0.0-rc.3'
+      RELEASE_ARTIFACT_TARGET: ''
     steps:
       - name: Checkout the exact candidate commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

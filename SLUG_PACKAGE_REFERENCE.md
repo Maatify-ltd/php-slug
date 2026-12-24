@@ -2,7 +2,7 @@
 
 > **Canonical root Package Reference** for `maatify/php-slug`.
 >
-> **Release target:** `1.0.0-rc.3` (Pre-Stable Release Candidate). For RC.2, see its [versioned Package Reference](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/SLUG_PACKAGE_REFERENCE.md).
+> **Published release:** `1.0.0-rc.3` (Pre-Stable Release Candidate). For RC.2, see its [versioned Package Reference](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/SLUG_PACKAGE_REFERENCE.md).
 
 ## 1. Package Identity and Status
 
@@ -14,11 +14,9 @@
 | Artifact | Standalone reusable PHP/Composer library |
 | Host model | Host-agnostic |
 | Release lifecycle | Release Candidate / Pre-Stable |
-| Exact release target | `1.0.0-rc.3` |
 | Exact first RC identifier | `v1.0.0-rc.1` |
-| Published RC at qualification | `1.0.0-rc.2` via Packagist |
+| Latest published RC | `1.0.0-rc.3` via Packagist |
 | Published Stable line | None |
-| RC.3 publication state at qualification | Unpublished |
 | Publication truth source | Packagist |
 
 The durable references associated with this document are:
@@ -55,7 +53,7 @@ The package has no Host foreign keys, Host table joins, or Host repository depen
 
 ## 3. Supported State and Installation
 
-Once RC.3 is published through Packagist, install the exact Slug version with:
+Install the exact Slug version from Packagist with:
 
 ```bash
 composer require maatify/php-slug:1.0.0-rc.3@RC
@@ -801,7 +799,7 @@ Incompatible PDO column case, session charset, or a disabled `autocommit` settin
 
 ## 13. Release State
 
-This artifact targets `1.0.0-rc.3` as a Pre-Stable Release Candidate. At qualification, `1.0.0-rc.3` is unpublished and `1.0.0-rc.2` is available through Packagist. No Stable support line is established.
+`1.0.0-rc.3` is a published Pre-Stable Release Candidate, available through Packagist since 2026-12-24. No Stable support line is established.
 
 The current adopted Standards baseline is recorded by [repository Standards Manifest](https://github.com/Maatify-ltd/php-slug/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md) with the pinned upstream commit and applicable Standard versions.
 
