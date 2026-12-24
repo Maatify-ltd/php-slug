@@ -154,7 +154,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
             ]);
             $created = true;
         } catch (PDOException $exception) {
-            if (! PdoDuplicateClassifier::matches($exception, 'uk_binding_identity')) {
+            if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_bindings', 'uk_binding_identity')) {
                 throw $exception;
             }
         }
@@ -392,7 +392,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
             if ($statement === false) {
                 throw new SlugPersistenceInvariantException('Unable to prepare the Registry claim insert.');
             }
-            $statement->execute([
+            $executed = $statement->execute([
                 'scope_id' => $scopeId,
                 'binding_id' => $bindingId,
                 'slug' => $slug->value,
@@ -401,10 +401,13 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
                 'updated_at' => $now,
             ]);
         } catch (PDOException $exception) {
-            if (PdoDuplicateClassifier::matches($exception, 'uk_registry_scope_slug')) {
+            if (PdoDuplicateClassifier::matches($exception, 'maa_slug_registry', 'uk_registry_scope_slug')) {
                 return null;
             }
             throw $exception;
+        }
+        if (! $executed) {
+            throw new SlugPersistenceInvariantException('Registry claim insert was not executed.');
         }
 
         $id = PdoInsertedRowIdentity::require(

@@ -19,6 +19,7 @@ use Maatify\Slug\Tests\Integration\Schema\MySqlIntegrationTestCase;
 use Maatify\Slug\Tests\Unit\Allocation\TestReservedSlugPolicy;
 use Maatify\Slug\Tests\Unit\Allocation\TestSlugProfile;
 use PDO;
+use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -65,6 +66,47 @@ final class PdoInsertedRowIdentityTest extends MySqlIntegrationTestCase
             self::assertSame($failure, $exception->getMessage());
         } finally {
             $pdo->replaceIdentity(0, '');
+        }
+
+        self::assertFalse($pdo->inTransaction());
+        self::assertSame($before, $this->rowCounts($pdo));
+    }
+
+    /** @return iterable<string, array{0: string, 1: bool, 2: string}> */
+    public static function refusedInserts(): iterable
+    {
+        yield 'operation reservation' => ['maa_slug_operations', true, 'Operation insert was not executed.'];
+        yield 'registry claim' => ['maa_slug_registry', false, 'Registry claim insert was not executed.'];
+        yield 'history append' => ['maa_slug_history', false, 'History append was not executed.'];
+    }
+
+    #[DataProvider('refusedInserts')]
+    public function testRejectsAnInsertThatReportsFailureWithoutAnException(string $table, bool $withOperationKey, string $failure): void
+    {
+        $pdo = $this->identityConnection();
+        $engine = $this->engine($pdo);
+        $scope = new ScopeProfileRequestDTO(new SlugScope('identity-scope', null, null), new SlugProfileKey('ascii-v1'));
+        $engine->assignExact(new AssignExactCommand(
+            new BindingIdentityDTO($scope, new EntityReference('article', 'existing')),
+            'existing',
+            null,
+            new AuditContextDTO(idempotencyKey: 'existing-operation'),
+        ));
+        $before = $this->rowCounts($pdo);
+
+        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [RefusedInsertStatement::class, [$table]]);
+        try {
+            $engine->assignExact(new AssignExactCommand(
+                new BindingIdentityDTO($scope, new EntityReference('article', 'new')),
+                'new',
+                null,
+                new AuditContextDTO(idempotencyKey: $withOperationKey ? 'new-operation' : null),
+            ));
+            self::fail('The insert must be rejected when execution reports failure.');
+        } catch (SlugPersistenceInvariantException $exception) {
+            self::assertSame($failure, $exception->getMessage());
+        } finally {
+            $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
         }
 
         self::assertFalse($pdo->inTransaction());
@@ -143,5 +185,21 @@ final class InsertedRowIdentityPdo extends PDO
         }
 
         return parent::lastInsertId($name);
+    }
+}
+
+/** Real PDO statement that reports failure instead of inserting into one selected table. */
+final class RefusedInsertStatement extends PDOStatement
+{
+    protected function __construct(private string $table) {}
+
+    /** @param array<array-key, mixed>|null $params */
+    public function execute(?array $params = null): bool
+    {
+        if (str_starts_with($this->queryString, 'INSERT INTO ' . $this->table . ' ')) {
+            return false;
+        }
+
+        return parent::execute($params);
     }
 }

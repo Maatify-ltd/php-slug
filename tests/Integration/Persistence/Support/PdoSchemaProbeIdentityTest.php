@@ -66,6 +66,45 @@ final class PdoSchemaProbeIdentityTest extends MySqlIntegrationTestCase
         }
     }
 
+    /** @return iterable<string, array{0: string, 1: string}> */
+    public static function siblingDimensions(): iterable
+    {
+        yield 'another locale' => ['sibling', ''];
+        yield 'another context' => ['', 'sibling'];
+    }
+
+    #[DataProvider('siblingDimensions')]
+    public function testRejectsARowThatSharesOnlyTheProbeNamespace(string $locale, string $context): void
+    {
+        $pdo = $this->probeConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $pdo->exec(
+                'INSERT INTO maa_slug_scopes (namespace, locale_key, context_key, profile_key, created_at, updated_at) '
+                . "VALUES ('host-scope', '', '', 'ascii-v1', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
+            );
+            $pdo->siblingDimensions = [$locale, $context];
+            $failure = null;
+
+            try {
+                (new ReflectionMethod(PdoCapabilityGuard::class, 'probeInstalledSchemaCapabilities'))
+                    ->invoke(new PdoCapabilityGuard($pdo));
+            } catch (SlugRuntimeCompatibilityException $exception) {
+                $failure = $exception;
+            }
+
+            self::assertNotNull($failure, 'The schema probe must reject a row that differs in locale or context.');
+            self::assertSame('Package schema did not return a valid scope identity.', $failure->getMessage());
+            self::assertTrue($pdo->inTransaction());
+            self::assertSame([['namespace' => 'host-scope']], self::rows($pdo, 'SELECT namespace FROM maa_slug_scopes'));
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+        }
+    }
+
     public function testAcceptsTheIdentityOfTheProbeRow(): void
     {
         $pdo = $this->probeConnection();
@@ -84,10 +123,19 @@ final class PdoSchemaProbeIdentityTest extends MySqlIntegrationTestCase
         }
     }
 
-    public function testAcceptsLocalizedServerMessages(): void
+    /** @return iterable<string, array{0: string}> */
+    public static function serverLanguages(): iterable
+    {
+        foreach (['cs_CZ', 'de_DE', 'en_US', 'hu_HU', 'ja_JP', 'sk_SK'] as $locale) {
+            yield $locale => [$locale];
+        }
+    }
+
+    #[DataProvider('serverLanguages')]
+    public function testAcceptsLocalizedServerMessages(string $locale): void
     {
         $pdo = $this->probeConnection();
-        $pdo->exec("SET SESSION lc_messages = 'de_DE'");
+        $pdo->exec(sprintf("SET SESSION lc_messages = '%s'", $locale));
         $pdo->beginTransaction();
 
         try {
@@ -137,8 +185,23 @@ final class SchemaProbeIdentityPdo extends PDO
     /** Replacement identity; null reports the server value. */
     public string|false|null $reportedIdentity = null;
 
+    /** @var array{0: string, 1: string}|null Locale and context of a sibling row to insert and report. */
+    public ?array $siblingDimensions = null;
+
     public function lastInsertId(?string $name = null): string|false
     {
+        if ($this->siblingDimensions !== null) {
+            $sibling = $this->prepare(
+                'INSERT INTO maa_slug_scopes (namespace, locale_key, context_key, profile_key, created_at, updated_at) '
+                . 'SELECT namespace, :locale_key, :context_key, profile_key, created_at, updated_at FROM maa_slug_scopes WHERE id = :id',
+            );
+            $sibling->execute([
+                'locale_key' => $this->siblingDimensions[0],
+                'context_key' => $this->siblingDimensions[1],
+                'id' => parent::lastInsertId(),
+            ]);
+        }
+
         return $this->reportedIdentity ?? parent::lastInsertId($name);
     }
 }

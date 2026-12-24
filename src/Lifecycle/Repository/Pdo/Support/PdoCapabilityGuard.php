@@ -364,11 +364,12 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
             if (! $insert->execute(['namespace' => $namespace, 'created_at' => $now, 'updated_at' => $now])) {
                 throw new SlugRuntimeCompatibilityException('Package schema is not writable with native prepares.');
             }
-            // Validate the reported identity before use and bind it to the probe's own namespace,
-            // so an invalid, out-of-range, or foreign identity cannot supply the evidence.
+            // Validate the reported identity before use and bind it to the probe's own unique
+            // key, so an invalid, out-of-range, or foreign identity cannot supply the evidence.
             $scopeId = filter_var($this->pdo->lastInsertId(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $identity = $scopeId === false ? false : $this->pdo->prepare(
-                'SELECT id FROM maa_slug_scopes WHERE id = :id AND namespace = :namespace',
+                'SELECT id FROM maa_slug_scopes '
+                . 'WHERE id = :id AND namespace = :namespace AND locale_key = \'\' AND context_key = \'\'',
             );
             if (
                 $scopeId === false
@@ -379,7 +380,10 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
                 throw new SlugRuntimeCompatibilityException('Package schema did not return a valid scope identity.');
             }
 
-            $lock = $this->pdo->prepare('SELECT id FROM maa_slug_scopes WHERE id = :id AND namespace = :namespace FOR UPDATE');
+            $lock = $this->pdo->prepare(
+                'SELECT id FROM maa_slug_scopes '
+                . 'WHERE id = :id AND namespace = :namespace AND locale_key = \'\' AND context_key = \'\' FOR UPDATE',
+            );
             if (
                 $lock === false
                 || ! $lock->execute(['id' => $scopeId, 'namespace' => $namespace])
@@ -392,7 +396,7 @@ final class PdoCapabilityGuard implements CapabilityGuardInterface
                 $insert->execute(['namespace' => $namespace, 'created_at' => $now, 'updated_at' => $now]);
                 throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.');
             } catch (PDOException $exception) {
-                if (! PdoDuplicateClassifier::matches($exception, 'uk_scope_identity')) {
+                if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_scopes', 'uk_scope_identity')) {
                     throw new SlugRuntimeCompatibilityException('Package unique-key evidence is unavailable.', 0, $exception);
                 }
             }

@@ -84,7 +84,7 @@ final readonly class PdoHistoryRepository implements HistoryRepositoryInterface
         }
         $related = $draft->relatedScope;
         $relatedEntity = $draft->relatedEntity;
-        $statement->execute([
+        $executed = $statement->execute([
             'binding_id' => $event->bindingId,
             'sequence_no' => $event->sequenceNo,
             'event_type' => $event->eventType->value,
@@ -110,6 +110,9 @@ final readonly class PdoHistoryRepository implements HistoryRepositoryInterface
             'occurred_at' => $event->occurredAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'),
             'original_occurred_at' => $event->originalOccurredAt?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'),
         ]);
+        if (! $executed) {
+            throw new SlugPersistenceInvariantException('History append was not executed.');
+        }
         $id = PdoInsertedRowIdentity::require(
             $this->pdo,
             'maa_slug_history',

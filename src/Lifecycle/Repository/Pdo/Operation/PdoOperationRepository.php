@@ -96,7 +96,7 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
                     $this->insertParticipant($operationId, $participant);
                 }
             } catch (PDOException $exception) {
-                if (! PdoDuplicateClassifier::matches($exception, 'uk_operation_binding_idempotency')) {
+                if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_operation_bindings', 'uk_operation_binding_idempotency')) {
                     throw $exception;
                 }
 
@@ -279,7 +279,7 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
             if ($statement === false) {
                 throw new SlugPersistenceInvariantException('Unable to prepare the operation reservation.');
             }
-            $statement->execute([
+            $executed = $statement->execute([
                 'operation_key' => $operationKey,
                 'operation_type' => $operationType->value,
                 'request_fingerprint' => $requestFingerprint,
@@ -289,7 +289,7 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
                 'created_at' => $this->timestamp(),
             ]);
         } catch (PDOException $exception) {
-            if (! PdoDuplicateClassifier::matches($exception, 'uk_operation_key')) {
+            if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_operations', 'uk_operation_key')) {
                 throw $exception;
             }
             $existing = $this->findOperationByKey($operationKey, true);
@@ -297,6 +297,9 @@ final readonly class PdoOperationRepository implements OperationPersistenceInter
                 throw new SlugPersistenceInvariantException('Operation key duplicate has no readable evidence.', 0, $exception);
             }
             return new PdoTransactionRollback($existing);
+        }
+        if (! $executed) {
+            throw new SlugPersistenceInvariantException('Operation insert was not executed.');
         }
 
         return PdoInsertedRowIdentity::require(

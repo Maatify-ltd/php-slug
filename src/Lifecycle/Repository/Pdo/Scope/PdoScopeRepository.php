@@ -96,7 +96,7 @@ final readonly class PdoScopeRepository implements ScopePersistenceInterface, Re
                         'updated_at' => $now,
                     ]);
                 } catch (PDOException $exception) {
-                    if (! PdoDuplicateClassifier::matches($exception, 'uk_binding_identity')) {
+                    if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_bindings', 'uk_binding_identity')) {
                         throw $exception;
                     }
                 }
@@ -310,7 +310,7 @@ final readonly class PdoScopeRepository implements ScopePersistenceInterface, Re
                     'updated_at' => $now,
                 ]);
             } catch (PDOException $exception) {
-                if (! PdoDuplicateClassifier::matches($exception, 'uk_scope_identity')) {
+                if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_scopes', 'uk_scope_identity')) {
                     throw $exception;
                 }
             }
