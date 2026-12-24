@@ -5,15 +5,15 @@
 
 ## Release and Support State
 
-This artifact targets `1.0.0-rc.3` as a Pre-Stable Release Candidate. At qualification, `1.0.0-rc.3` is unpublished and `1.0.0-rc.2` is available through Packagist. No Stable support line is established.
+`1.0.0-rc.3` is a published Pre-Stable Release Candidate, available through Packagist since 2026-12-24. No Stable support line is established.
 
 ## Supported Versions
 
 | Version | Supported |
 |---|---|
 | Stable release line | No |
-| `1.0.0-rc.2` pre-release (published at qualification) | No |
-| `1.0.0-rc.3` pre-release (artifact target) | No |
+| `1.0.0-rc.2` pre-release | No |
+| `1.0.0-rc.3` pre-release | No |
 
 This table is support-oriented, not a mutable publication-status ledger. The RC does not create a Stable support line or SLA.
 

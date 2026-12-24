@@ -3,7 +3,7 @@
 All notable changes to `maatify/php-slug` are documented here.
 The format follows Keep a Changelog conventions and Semantic Versioning.
 
-## 1.0.0-rc.3
+## [1.0.0-rc.3] - 2026-12-24
 
 ### Added
 
@@ -80,5 +80,6 @@ The format follows Keep a Changelog conventions and Semantic Versioning.
 - **Release Lifecycle:** `v1.0.0-rc.1` is the first SemVer Release Candidate. It is Pre-Stable and does not create a Stable support line.
 - **Publication Truth:** A CHANGELOG entry alone is not publication proof; Published state is determined by external Composer resolvability of the matching version through the approved distribution source.
 
+[1.0.0-rc.3]: https://github.com/Maatify-ltd/php-slug/releases/tag/v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/Maatify-ltd/php-slug/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-slug/releases/tag/v1.0.0-rc.1

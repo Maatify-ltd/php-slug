@@ -19,9 +19,7 @@
 
 ## حالة النشر
 
-**الإصدار المستهدف:** `1.0.0-rc.3`، نسخة Release Candidate قبل الإصدار المستقر.
-
-حالة النشر عند التأهيل: `1.0.0-rc.3` غير منشورة، و`1.0.0-rc.2` متاحة عبر Packagist. لا يوجد خط دعم Stable.
+`1.0.0-rc.3` نسخة Release Candidate منشورة قبل الإصدار المستقر، ومتاحة عبر Packagist منذ 2026-12-24. لا يوجد خط دعم Stable.
 
 المرجع الحالي للعقد العام هو [`SLUG_PACKAGE_REFERENCE.md`](SLUG_PACKAGE_REFERENCE.md). تُحفظ أدلة التنفيذ في سجل GitHub PR وCI بدل تكرارها في ملف README هذا الموجّه للمستهلك.
 
@@ -55,7 +53,7 @@
 
 ## التثبيت
 
-بعد نشر RC.3 عبر Packagist، ثبّت الإصدار المحدد بالأمر التالي. أبقِ قيمة `minimum-stability` في مشروعك على `stable`. يثبّت Composer إصدار Persistence المستقر المتوافق عبر اعتماد Slug.
+ثبّت RC.3 من Packagist بالأمر التالي. أبقِ قيمة `minimum-stability` في مشروعك على `stable`. يثبّت Composer إصدار Persistence المستقر المتوافق عبر اعتماد Slug.
 
 ~~~bash
 composer require maatify/php-slug:1.0.0-rc.3@RC
@@ -65,7 +63,7 @@ composer require maatify/php-slug:1.0.0-rc.3@RC
 
 ## الترقية من تجربة Persistence RC.2
 
-إذا استخدم مشروعك نسخة التجربة من المستودع ولا يزال يطلب `maatify/php-persistence:1.0.0-rc.2@RC` مباشرةً، عدّل القيد قبل تثبيت Slug RC.3 بعد نشرها. قد يبقي Composer نسخة Persistence RC.2 في ملف القفل إذا ظل القيد القديم موجودًا.
+إذا استخدم مشروعك نسخة التجربة من المستودع ولا يزال يطلب `maatify/php-persistence:1.0.0-rc.2@RC` مباشرةً، عدّل القيد قبل تثبيت Slug RC.3. قد يبقي Composer نسخة Persistence RC.2 في ملف القفل إذا ظل القيد القديم موجودًا.
 
 لو Slug وحدها تستخدم Persistence، احذف القيد المباشر وسيحل Composer الاعتماد عن طريق Slug:
 
@@ -83,9 +81,9 @@ composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
 
 أبقِ `minimum-stability` على `stable` في الحالتين. تحقّق باستخدام `composer show maatify/php-persistence` من أن النسخة المثبتة Stable ضمن `1.x`، واحفظ تحديثات `composer.json` و`composer.lock` في مستودع تطبيقك.
 
-## النسخة المنشورة RC.2
+## النسخة السابقة RC.2
 
-كانت `1.0.0-rc.2` النسخة المنشورة عند تأهيل RC.3. لتثبيت النسخة السابقة نفسها:
+لتثبيت النسخة السابقة `1.0.0-rc.2`:
 
 ```bash
 composer require maatify/php-slug:1.0.0-rc.2@RC

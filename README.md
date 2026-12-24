@@ -9,8 +9,7 @@
 </picture>
 
 [![Status](https://img.shields.io/badge/Status-Release%20Candidate-orange.svg)](#publication-state)
-[![Artifact target](https://img.shields.io/badge/Artifact%20target-1.0.0--rc.3-blue.svg)](#publication-state)
-[![Published at qualification](https://img.shields.io/badge/Published%20at%20qualification-1.0.0--rc.2-blue.svg)](https://packagist.org/packages/maatify/php-slug#v1.0.0-rc.2)
+[![Published release candidate](https://img.shields.io/badge/Published%20RC-1.0.0--rc.3-blue.svg)](https://packagist.org/packages/maatify/php-slug#v1.0.0-rc.3)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-Max-brightgreen.svg)](#quality-status)
@@ -19,8 +18,7 @@
 [![Monthly Downloads](https://img.shields.io/packagist/dm/maatify/php-slug.svg)](https://packagist.org/packages/maatify/php-slug)
 [![Total Downloads](https://img.shields.io/packagist/dt/maatify/php-slug.svg)](https://packagist.org/packages/maatify/php-slug)
 [![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
-[![Install published RC.2](https://img.shields.io/badge/Install%20published%20RC.2-1.0.0--rc.2%40RC-blue.svg)](#published-rc2)
-[![Install after publication](https://img.shields.io/badge/Install%20after%20publication-1.0.0--rc.3%40RC-blue.svg)](#installation)
+[![Install](https://img.shields.io/badge/Install-1.0.0--rc.3%40RC-blue.svg)](#installation)
 
 [![Usage Guide](https://img.shields.io/badge/Usage-Guide-blue.svg)](docs/guides/USAGE_GUIDE.md)
 [![Examples](https://img.shields.io/badge/Examples-View-blue.svg)](examples/)
@@ -37,9 +35,7 @@ An independent PHP slug lifecycle engine with clear boundaries between the slug 
 
 ## Publication State
 
-**Release target:** `1.0.0-rc.3`, a Pre-Stable Release Candidate.
-
-At qualification, `1.0.0-rc.3` is unpublished and `1.0.0-rc.2` is available through Packagist. No Stable support line is established.
+`1.0.0-rc.3` is a published Pre-Stable Release Candidate, available through Packagist since 2026-12-24. No Stable support line is established.
 
 The current public contract is owned by [`SLUG_PACKAGE_REFERENCE.md`](SLUG_PACKAGE_REFERENCE.md). Execution evidence is maintained in GitHub PR and CI history rather than duplicated in this consumer-facing README.
 
@@ -73,7 +69,7 @@ Built-in profiles require the normalization and transliteration capabilities pro
 
 ## Installation
 
-Once RC.3 is published to Packagist, install the exact target with the command below. Keep your project's `minimum-stability` set to `stable`. Composer installs the compatible Stable Persistence dependency through Slug.
+Install RC.3 from Packagist with the command below. Keep your project's `minimum-stability` set to `stable`. Composer installs the compatible Stable Persistence dependency through Slug.
 
 ```bash
 composer require maatify/php-slug:1.0.0-rc.3@RC
@@ -83,7 +79,7 @@ composer require maatify/php-slug:1.0.0-rc.3@RC
 
 ## Upgrading from the Persistence RC.2 trial
 
-If your project used the checkout trial and still requires `maatify/php-persistence:1.0.0-rc.2@RC` directly, update that requirement before installing Slug RC.3 after publication. Composer can otherwise retain Persistence RC.2 in your lock file.
+If your project used the checkout trial and still requires `maatify/php-persistence:1.0.0-rc.2@RC` directly, update that requirement before installing Slug RC.3. Composer can otherwise retain Persistence RC.2 in your lock file.
 
 If Slug alone needs Persistence, remove the direct requirement and let Slug resolve it:
 
@@ -101,9 +97,9 @@ composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
 
 Keep `minimum-stability` set to `stable` in both cases. Check that `composer show maatify/php-persistence` reports a stable 1.x version and commit the updated `composer.json` and `composer.lock` for your application.
 
-## Published RC.2
+## Earlier Release RC.2
 
-`1.0.0-rc.2` was the published version at RC.3 qualification. To install that exact earlier version:
+To install the earlier `1.0.0-rc.2` version:
 
 ```bash
 composer require maatify/php-slug:1.0.0-rc.2@RC

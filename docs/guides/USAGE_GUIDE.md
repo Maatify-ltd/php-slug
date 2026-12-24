@@ -1,6 +1,6 @@
 # Maatify Slug — Usage Guide
 
-> **Release target:** `1.0.0-rc.3` (Pre-Stable Release Candidate).
+> **Published release:** `1.0.0-rc.3` (Pre-Stable Release Candidate).
 >
 > [`SLUG_PACKAGE_REFERENCE.md`](../../SLUG_PACKAGE_REFERENCE.md) is the normative technical contract. This guide explains usage and does not create a competing contract.
 
@@ -18,9 +18,9 @@ Use `maatify/php-slug` when the package needs slug generation, canonicalization,
 
 ## Installation
 
-At qualification, `1.0.0-rc.3` is unpublished and `1.0.0-rc.2` is available through Packagist. No Stable support line is established.
+`1.0.0-rc.3` is a published Pre-Stable Release Candidate, available through Packagist since 2026-12-24. No Stable support line is established.
 
-Once RC.3 is published to Packagist, install it with:
+Install RC.3 from Packagist with:
 
 ```bash
 composer require maatify/php-slug:1.0.0-rc.3@RC
