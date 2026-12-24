@@ -35,6 +35,8 @@ composer require maatify/php-slug:1.0.0-rc.3@RC
 
 لا تملك الحزمة Persistence لكيان Host أو وجوده، ولا authentication أو authorization أو routing أو URL construction أو HTTP أو SEO أو framework integration. يملك Host اتصال PDO وتهيئته، ويمرر ReservedSlugPolicyInterface وClockInterface، ويحدد هوية الكيان واحتياجات التطبيق.
 
+تستدعي عمليات التعديل سياسة الحجز داخل المعاملة. إذا كانت السياسة تستعلم عبر `PDO` نفسه، فاترك أخطاء قاعدة البيانات تمر ولا تلتقطها ثم تُرجع قرارًا. وإذا ظهر `SlugTransactionParticipationException` داخل معاملة بدأتها أنت، فتراجع عنها ولا تعتمدها. راجع [قواعد المعاملات](../../SLUG_PACKAGE_REFERENCE.md#9-persistence-transactions-and-concurrency).
+
 لا يستخدم المستهلك جداول الحزمة أو repositories أو SQL باعتبارها Public API. راجع Package Reference للعقد الكامل وحدود الملكية.
 
 ## مسارات الإنشاء

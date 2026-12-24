@@ -219,6 +219,7 @@ run_workflow() {
                 tests/System/Resolution/PersistedAdmissionSystemTest.php \
                 tests/System/Resolution/PersistenceContractSystemTest.php \
                 tests/System/Transactions/PublicTransactionBoundarySystemTest.php \
+                tests/System/Transactions/ReservedPolicyTransactionLossSystemTest.php \
                 tests/Integration/Persistence/Transactions/PdoOwnedRollbackConfirmationTest.php \
                 tests/Integration/Persistence/Support/PdoDuplicateClassificationTest.php \
                 tests/Integration/Persistence/Support/PdoSchemaProbeIdentityTest.php \

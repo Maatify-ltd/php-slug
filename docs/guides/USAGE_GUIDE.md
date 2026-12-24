@@ -34,6 +34,8 @@ For a project that still requires Persistence RC.2 directly from the checkout tr
 
 The package does not own Host entity persistence, entity existence, authentication, authorization, routing, URL construction, HTTP, SEO, or framework integration. The Host owns and configures the `PDO` connection, passes `ReservedSlugPolicyInterface` and `ClockInterface`, and defines application-specific entity identity and needs.
 
+Mutations call the reservation policy inside their transaction. If the policy queries the same `PDO`, let database errors propagate instead of catching them and returning a decision. After a `SlugTransactionParticipationException` inside your own transaction, roll it back rather than committing it. See the [transaction rules](../../SLUG_PACKAGE_REFERENCE.md#9-persistence-transactions-and-concurrency).
+
 Consumers must not use package tables, repositories, or SQL as a Public API. See the [Package Reference](../../SLUG_PACKAGE_REFERENCE.md) for the complete contract and ownership boundaries.
 
 ## Construction Paths
