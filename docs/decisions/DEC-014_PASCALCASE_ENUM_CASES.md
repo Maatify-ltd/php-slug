@@ -12,9 +12,11 @@
 
 ## Context
 
-The eleven public enums published in `1.0.0-rc.1` and `1.0.0-rc.2` used upper-case case names such as `BindingStatusEnum::ACTIVE`. The adopted [PHP Coding Style Standard](../php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) requires every maintained PHP file to conform to PER Coding Style 3.1. [PER Coding Style 3.1 §9](https://github.com/php-fig/per-coding-style/blob/3.1.0/spec.md#9-enumerations) states that enum case declarations MUST use PascalCase capitalization. The PHP Coding Style Standard records no exception for published names. The composed style gate accepted the upper-case names because no rule checked them.
+The eleven public enums published in `1.0.0-rc.1` and `1.0.0-rc.2` used upper-case case names such as `BindingStatusEnum::ACTIVE`. When this decision was made, the PHP Coding Style Standard required every maintained PHP file to conform to PER Coding Style 3.1. That obligation was the same in [version 1.0.2](https://github.com/Maatify-ltd/php-engineering-standards/blob/7f73468922d4e58b5d86cd9511e1081c28acf420/standards/php/PHP_CODING_STYLE_STANDARD.md), which `main` had adopted, and in [version 1.0.3](https://github.com/Maatify-ltd/php-engineering-standards/blob/88059312fe18b845e345d1b2b6d3042376e93c73/standards/php/PHP_CODING_STYLE_STANDARD.md), which the RC.3 work had adopted. [PER Coding Style 3.1 §9](https://github.com/php-fig/per-coding-style/blob/3.1.0/spec.md#9-enumerations) states that enum case declarations MUST use PascalCase capitalization. Neither version recorded an exception for published names. The composed style gate then in use accepted the upper-case names because no rule checked them.
 
 Every case name equalled its backing value. Persisted rows, result snapshots, JSON output, and the package's own reads use the backing value through `->value`, `from()`, and `tryFrom()`. The package never reads a case name or uses native serialization.
+
+The currently adopted [PHP Coding Style Standard](../php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) 1.1.0 no longer requires full PER Coding Style 3.1 conformance or proof for each rule. This is a later change of context. It does not reopen the owner's decision, which remains in force.
 
 ## Decision
 
@@ -24,7 +26,7 @@ The supplemental PER-CS verifier rejects enum case names that are not PascalCase
 
 ## Alternatives Considered
 
-- **Keep the published names with a documented exception.** The owner rejected this. It would leave a permanent violation of the adopted coding style in the public API.
+- **Keep the published names with a documented exception.** The owner rejected this. At that time it would have left a permanent violation of the adopted coding style in the public API.
 - **Rename and keep the old names as enum constants.** Constants would keep `Enum::ACTIVE` references compiling, but they cannot preserve `->name`, `cases()`, Reflection, or native unserialization of RC.2 values. [Public Contract Evolution](../php-engineering-standards/standards/contracts/PUBLIC_CONTRACT_EVOLUTION_STANDARD_AR.md) §5 does not treat an alias as a migration strategy or permit a deprecation for naming. The alias surface would also have to be removed in a second break before Stable.
 
 ## Compatibility Impact
