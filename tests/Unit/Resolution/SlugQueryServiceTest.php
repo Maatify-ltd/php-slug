@@ -33,8 +33,8 @@ final class SlugQueryServiceTest extends TestCase
 
         $result = $service->resolve(new ResolutionCriteria($scope, "bad\0segment"));
 
-        self::assertSame(InputFormCanonicalityEnum::INVALID, $result->inputCanonicality);
-        self::assertSame(MatchKindEnum::NONE, $result->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::Invalid, $result->inputCanonicality);
+        self::assertSame(MatchKindEnum::None, $result->matchKind);
         self::assertNull($result->lookupCanonicalSlug);
         self::assertNull($result->bindingRevision);
     }

@@ -5,6 +5,8 @@ set -euo pipefail
 unset CDPATH
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=tools/ci/release-artifact-fixture.sh
+source "$repo_root/tools/ci/release-artifact-fixture.sh"
 temporary_root="${TMPDIR:-/tmp}"
 if [[ "$temporary_root" != /* ]]; then
     temporary_root="./$temporary_root"
@@ -71,9 +73,9 @@ assert_inactive_fixture() {
     assert_gate "$name" "$status" "$expected" "$(git -C "$scratch/$name" rev-parse HEAD)" ''
 }
 
-readme=$'# Slug\n\nA consumer-facing package.\n'
-arabic_readme=$'# Slug\n\nمكتبة قابلة لإعادة الاستخدام.\n'
-dated=$'# Changelog\n\n## [1.0.0-rc.2] - 2026-09-25\n\n## 1.0.0-rc.1 - 2026-09-24\n'
+readme="$release_fixture_inactive_readme"
+arabic_readme="$release_fixture_inactive_arabic_readme"
+dated="$release_fixture_inactive_changelog"
 readme_guard=$'Set RELEASE_ARTIFACT_TARGET to the exact RC being prepared.\nActive release metadata found in:\nREADME.md'
 arabic_guard=$'Set RELEASE_ARTIFACT_TARGET to the exact RC being prepared.\nActive release metadata found in:\nREADME_AR.md'
 active_arabic_readme=$'# Slug\n\n## حالة النشر\n\n**الإصدار المستهدف:** `1.0.0-rc.3`\n'

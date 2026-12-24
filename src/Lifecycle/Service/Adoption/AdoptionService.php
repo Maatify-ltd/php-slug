@@ -77,9 +77,9 @@ final readonly class AdoptionService
     public function adoptCurrent(AdoptCurrentCommand $command): AdoptionResultDTO
     {
         return $this->adopt(
-            OperationTypeEnum::ADOPT_CURRENT,
-            HistoryEventTypeEnum::ADOPTED_CURRENT,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            OperationTypeEnum::AdoptCurrent,
+            HistoryEventTypeEnum::AdoptedCurrent,
+            RegistryRoleEnum::CurrentCanonical,
             $command->binding,
             $command->slugCandidate,
             $command->originalOccurredAt,
@@ -99,9 +99,9 @@ final readonly class AdoptionService
     public function adoptHistorical(AdoptHistoricalCommand $command): AdoptionResultDTO
     {
         return $this->adopt(
-            OperationTypeEnum::ADOPT_HISTORICAL,
-            HistoryEventTypeEnum::ADOPTED_HISTORICAL,
-            RegistryRoleEnum::HISTORICAL_CANONICAL,
+            OperationTypeEnum::AdoptHistorical,
+            HistoryEventTypeEnum::AdoptedHistorical,
+            RegistryRoleEnum::HistoricalCanonical,
             $command->binding,
             $command->slugCandidate,
             $command->originalOccurredAt,
@@ -121,9 +121,9 @@ final readonly class AdoptionService
     public function adoptAlias(AdoptAliasCommand $command): AdoptionResultDTO
     {
         return $this->adopt(
-            OperationTypeEnum::ADOPT_ALIAS,
-            HistoryEventTypeEnum::ADOPTED_ALIAS,
-            RegistryRoleEnum::ACTIVE_ALIAS,
+            OperationTypeEnum::AdoptAlias,
+            HistoryEventTypeEnum::AdoptedAlias,
+            RegistryRoleEnum::ActiveAlias,
             $command->binding,
             $command->slugCandidate,
             $command->originalOccurredAt,
@@ -217,7 +217,7 @@ final readonly class AdoptionService
             $this->registry->mutateBinding(
                 $record->id,
                 $record->revision,
-                $currentAdoption ? BindingStatusEnum::ACTIVE : $record->status,
+                $currentAdoption ? BindingStatusEnum::Active : $record->status,
                 $currentAdoption ? $claim->id : $record->currentRegistryId,
                 ($before?->state->historySequence ?? 0) + 1,
             );
@@ -261,7 +261,7 @@ final readonly class AdoptionService
             if ($expectedRevision === null || $before->state->revision !== $expectedRevision) {
                 throw new SlugRevisionConflictException('Existing Binding revision does not match current adoption.');
             }
-            if ($before->state->status !== BindingStatusEnum::RELEASED) {
+            if ($before->state->status !== BindingStatusEnum::Released) {
                 throw new SlugAssignmentNotPermittedException('Current adoption requires an absent or RELEASED Binding.');
             }
             if ($before->currentClaim !== null) {
@@ -273,7 +273,7 @@ final readonly class AdoptionService
         if ($record === null || $record->createdInCurrentTransaction || $before === null) {
             throw new SlugNotFoundException('Historical or alias adoption requires an existing Binding.');
         }
-        if (! in_array($before->state->status, [BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE], true) || $before->currentClaim === null) {
+        if (! in_array($before->state->status, [BindingStatusEnum::Active, BindingStatusEnum::Inactive], true) || $before->currentClaim === null) {
             throw new SlugAssignmentNotPermittedException('Historical or alias adoption requires a current-bearing Binding.');
         }
         if ($before->state->revision !== $expectedRevision) {
@@ -329,7 +329,7 @@ final readonly class AdoptionService
             ],
             'target_scope' => null,
             'target_binding' => null,
-            'claim_intent' => ['mode' => ClaimIntentModeEnum::EXACT->value, 'value' => $slug->value],
+            'claim_intent' => ['mode' => ClaimIntentModeEnum::Exact->value, 'value' => $slug->value],
             'source_replacement_intent' => null,
             'transition_mode' => null,
             'expected_revision' => $expectedRevision,

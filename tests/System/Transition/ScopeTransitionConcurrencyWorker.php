@@ -67,14 +67,14 @@ $clock = new class implements ClockInterface {
 $engine = SlugEngineFactory::create($pdo, $profiles, new TestReservedSlugPolicy(), $clock);
 $source = new BindingIdentityDTO(new ScopeProfileRequestDTO(new SlugScope($sourceNamespace, null, null), new SlugProfileKey('ascii-v1')), new EntityReference('product', $entityKey));
 $target = new ScopeProfileRequestDTO(new SlugScope($targetNamespace, null, null), new SlugProfileKey('ascii-v1'));
-$mode = $intentMode === 'generated' ? ClaimIntentModeEnum::GENERATED : ClaimIntentModeEnum::EXACT;
+$mode = $intentMode === 'generated' ? ClaimIntentModeEnum::Generated : ClaimIntentModeEnum::Exact;
 $audit = new AuditContextDTO(idempotencyKey: $idempotencyKey === '' ? null : $idempotencyKey);
 
 try {
     $result = $engine->transitionScope(new TransitionScopeCommand(
         $source,
         $target,
-        ScopeTransitionModeEnum::MOVE,
+        ScopeTransitionModeEnum::Move,
         new ScopeTransitionClaimIntentDTO($mode, $intentValue),
         $sourceRevision,
         $audit,

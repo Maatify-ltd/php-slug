@@ -5,7 +5,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-testing`
-- **Standard Version:** `3.0.0`
+- **Standard Version:** `5.2.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This document establishes the canonical, repository-wide Testing Standard for the Maatify ecosystem. Its primary purpose is to protect implemented behavior from regressions and unintended damage during future development.
@@ -93,6 +93,8 @@ A Consumer Verification Harness MUST NOT be forced to call an externally control
 
 The Harness is an additional external-consumer proof layer. It MUST NOT replace applicable Unit, Integration, or System/E2E coverage. System/E2E boundaries remain behavior-based as defined in Section 3.3, so browser automation is required only when browser/UI behavior is part of the contract. A Consumer Verification Harness also does not replace Real Host Validation or define release eligibility.
 
+A single maintained scenario and its implementation MAY serve as evidence for multiple applicable obligations simultaneously — including standalone smoke execution, System/E2E, and Consumer Verification Harness — when it independently satisfies each obligation's required boundaries, environments, services, clean-state premise, and assertion coverage. The obligation is proof completeness for each required boundary, not a separate file, suite, or job per obligation name. This paragraph applies to all applicable obligation types; it does not impose CVH obligations on Host contexts or restrict to Composer packages, and each obligation's applicability is determined by its own governing standard. A scenario that does not satisfy an obligation's applicable boundary requirements MUST NOT be counted as evidence for that obligation — for example, a unit mock, a mock service, or a scenario that bypasses production autoload or the installed artifact does not satisfy CVH or applicable real-service obligations that require those boundaries. Re-execution is required when production autoload, the installed artifact, the dependency graph, the runtime, real services or their side effects, the clean-state premise, or the required assertion coverage differ materially between obligations such that the same execution cannot prove all required boundaries independently; re-execution MAY reuse the same scenario, implementation, and runtime setup where they suffice to prove the required boundaries. Dropping existing maintained coverage, removing an applicable supported lane, or skipping a required obligation because another scenario exists is not permitted under this paragraph.
+
 ---
 
 ### 3.5. External Provider Verification Boundary
@@ -136,6 +138,24 @@ A fixed regression MUST be accompanied by a test capable of detecting recurrence
 
 **RED/GREEN evidence for proven defects.** When remediation corrects a **proven existing defect** whose deficient behavior can be safely and reliably reproduced, verification MUST capture a relevant failing execution **before the fix** (RED) and a successful execution **after the fix** (GREEN), using the narrowest test that actually detects the defect. An existing pre-fix failure is sufficient; a redundant test MUST NOT be created solely to produce a RED. If safe and reliable pre-fix reproduction is impracticable, the constraint MUST be stated explicitly, the recurrence-detecting test required above MUST still be retained, and proportionate alternative detection evidence MUST be provided; a RED result MUST NOT be fabricated. A new feature, a refactor, a documentation-only task, absent coverage for correct behavior, or a speculative or unproved defect does not by itself trigger this requirement. It does not replace separately applicable Unit, Integration, System/E2E, Host CI, or other obligations under this Standard, and it does not universally require Mutation Testing.
 
+#### Release Verification Regression Fixtures
+
+RAV regression coverage tests pre-publication qualification: required-file and archive integrity, exact package/target/SHA correspondence, and completeness and correspondence of retained acceptance evidence. PAV regression coverage tests post-publication consumption: exact published version, installation mode, package/reference/hash correspondence, and correct classification of channel versus content faults. PAV consumes qualified evidence and MUST NOT repeat semantic Lead review. Keep the gates' fixtures and failure responsibilities distinct; neither gate inherits the other's checks. Tests MUST use deterministic, test-owned inputs for qualification state and MUST run locally without live release documentation, network access, or a local release tag. Keep reused fixture properties in one test-owned source. Retain applicable byte/hash, installation-evidence, and cleanup checks. CI reference, historical archive checks, and real PAV remain governed by `std-ci-workflow` §§2.5–2.6.
+
+##### Qualified Archive Fixture Example
+
+For a neutral library targeting its first Stable release, `1.2.3`, the test supplies three presentation files for qualification before external publication. The verifier's complete required-file check still applies to the surrounding simulated archive.
+
+```php
+return [
+    'README.md' => "# Example Package v1.2.3\n\nAfter publication, install with `composer require example/example-package:1.2.3`.\n",
+    'CHANGELOG.md' => "## [1.2.3]\n\n- Example release change.\n",
+    'SECURITY.md' => "Status: 1.2.3 is a release target. Stable support starts after publication.\n",
+];
+```
+
+Coverage MUST include applicable cases for missing or prohibited files, byte/hash or package/target/SHA mismatch, incomplete or failing acceptance evidence, incorrect publication or support claims, distribution failure, and unauthorized source fallback. Tests MUST assert completeness and correspondence of evidence, not simulate or prescribe human judgment. They MUST NOT impose reviewer identity, credential, designation, or profile-file mechanisms. Do not add test volume solely to mirror wording changes. Preserve other independent applicable Testing Standard obligations.
+
 ### 4.6. Internal-Only Refactors
 If an internal refactor does not create or change externally observable behavior, and existing E2E/system coverage already protects the behavior, that existing coverage MAY be sufficient. The rule is about behavioral protection, not test-count inflation. You are NOT required to write a new E2E test for every trivial internal change.
 
@@ -155,6 +175,7 @@ Host architecture verification and behavioral Regression/System/E2E verification
 
 ---
 
+
 ## 5. Completion and Readiness Semantics
 
 Implementation completion REQUIRES the appropriate combination of testing layers.
@@ -168,3 +189,26 @@ A task, part, or phase MUST NOT be considered technically complete merely becaus
 Where the feature depends on a real workflow or integration chain, appropriate system-level verification MUST also pass.
 
 For artifacts covered by Section 3.4, completion and readiness also require the Consumer Verification Harness evidence defined there.
+
+## 6. Version History
+
+### `5.2.0`
+
+- Issue #242 (`F242-01`): clarify that a single maintained scenario MAY serve as evidence for multiple applicable obligations simultaneously (smoke, System/E2E, Consumer Verification Harness) when it independently satisfies each obligation's applicable boundary requirements; clarify that this paragraph applies to all applicable obligation types and does not impose CVH on Host contexts or restrict to Composer packages; scope the boundary-requirement exclusion to each obligation's specific required boundaries; re-execution MAY reuse the same scenario, implementation, and runtime setup where they suffice to prove the required boundaries. Implementations compliant with the prior text remain compliant. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Frozen Version Baseline `5.1.0` (exact artifact blob `55f69fa37508d23556b61a046eb6decac6609cd4`, proven by a Completed VALID consumer Upgrade at upstream Adoption Commit `14505abd4e3790a02c0e0830aa3bd273ebbc0e70` (identity withheld per `DEC-042`)): Issue #242 Minor → Mutable Candidate `5.2.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `5.1.0`
+
+- Issue #231 removes reviewer-proof and profile-specific regression specimens while retaining tests for verifier-established integrity failures, evidence completeness, and correspondence. Suites compliant with the prior requirements remain compliant: `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Owner-confirmed protected baseline: `5.0.0`, artifact blob `f2ab8669841fccbbc2bc05c7eb9a077dee0d2120` at snapshot `028ae948ee1750d7ecb212991dd70049cd42d079`; resulting candidate `5.1.0`. This records the Owner's baseline direction and does not assert an unavailable Completed VALID Adoption or formal Freeze record. No Owner Version Finalization, release, or consumer Upgrade is claimed.
+
+### `5.0.0`
+
+- Issue #220 (`DEC-063`): §4.5 *Required Specimen Classes* requires each Release Artifact Verification or Published Artifact Verification regression suite to cover the accepted, mechanical-FAIL, NOT QUALIFIED, authorization, and PAV classes that apply to it, as defined with `std-ci-workflow` §2.5–2.6. The qualified-archive mutations now require that the gate does not reach RAV PASS, through either a mechanical failure or a recorded semantic FAIL. A previously compliant suite can become non-compliant. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen Version Baseline `4.0.0`, exact artifact blob `dcbd7806c2db99ee0ce59956a93fa5c2d992a026`, proven by a completed VALID consumer Adoption at upstream Adoption Commit `88059312fe18b845e345d1b2b6d3042376e93c73` (identity withheld per `DEC-042`). The calculation is made once from this baseline: Major → Mutable Candidate `5.0.0`. No Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `4.0.0`
+
+- [Issue #219](https://github.com/Maatify-ltd/php-engineering-standards/issues/219): require deterministic qualification-state fixtures for applicable RAV/PAV Regression tests, independent of live documents, network access and local release tags. Existing simulations built from live documents can require migration. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen baseline `3.0.0`, artifact blob `6d74329d0c5d262ca1c7c2469947442ec08d9467` at completed VALID Adoption Commit `c1dbb2da062a35c45638abf2bcb2ae210140eb5d`. The cumulative calculation yields Mutable Candidate `4.0.0`.
+- The Project Owner [approved Version Finalization at `4.0.0`](https://github.com/Maatify-ltd/php-engineering-standards/pull/218#issuecomment-7247363905) on 2026-11-29 for reviewed head `0199af210db367eb5368ea8e758b259e07964f61`.

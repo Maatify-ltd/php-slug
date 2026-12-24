@@ -6,7 +6,7 @@ It is a discovery registry only. It is not a Decision Record, does not duplicate
 
 ## Current State
 
-The active decisions cover profile compatibility and generated candidates, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations, owned rollback confirmation, Unicode NFC closure, and verification of distributed releases.
+The active decisions cover profile compatibility and generated candidates, RC contract compatibility, PHP compatibility, shared pagination, Registry lock boundaries, PDO session compatibility and autocommit admission, read-safe PDO observations, owned rollback confirmation, Unicode NFC closure, public enum case naming, package transaction coordination alongside Stable Persistence, and verification of distributed releases.
 
 ## Registered Decisions
 
@@ -24,4 +24,8 @@ The active decisions cover profile compatibility and generated candidates, share
 | `DEC-010` | Persistence RC.2 Pagination Trial | `SUPERSEDED` | `/` — Shared management pagination dependency and public pagination types | [DEC-010_PERSISTENCE_RC2_PAGINATION_TRIAL.md](DEC-010_PERSISTENCE_RC2_PAGINATION_TRIAL.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 | `DEC-002` | `DEC-013` |
 | `DEC-011` | PDO Autocommit Admission | `ACTIVE` | `/` — Persisted operation admission and Host transaction ownership | [DEC-011_PDO_AUTOCOMMIT_ADMISSION.md](DEC-011_PDO_AUTOCOMMIT_ADMISSION.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 12 | — | — |
 | `DEC-012` | Owned Rollback Confirmation | `ACTIVE` | `/` — Outcome of explicit rollback requests in package-owned transactions | [DEC-012_OWNED_ROLLBACK_CONFIRMATION.md](DEC-012_OWNED_ROLLBACK_CONFIRMATION.md) | `SLUG_PACKAGE_REFERENCE.md` §§9, 11.3, 12 | — | — |
-| `DEC-013` | Stable Persistence for Management Pagination | `ACTIVE` | `/` — Shared management pagination dependency | [DEC-013_PERSISTENCE_STABLE_PAGINATION.md](DEC-013_PERSISTENCE_STABLE_PAGINATION.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 | `DEC-010` | — |
+| `DEC-013` | Stable Persistence for Management Pagination | `SUPERSEDED` | `/` — Shared management pagination dependency | [DEC-013_PERSISTENCE_STABLE_PAGINATION.md](DEC-013_PERSISTENCE_STABLE_PAGINATION.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 | `DEC-010` | `DEC-016` |
+| `DEC-014` | PascalCase Public Enum Cases | `ACTIVE` | `/` — Case names of the public enums | [DEC-014_PASCALCASE_ENUM_CASES.md](DEC-014_PASCALCASE_ENUM_CASES.md) | `SLUG_PACKAGE_REFERENCE.md` §6.3 | — | — |
+| `DEC-015` | Package Transaction Coordination with Stable Persistence | `ACTIVE` | `/` — Local transaction, savepoint, and matched-update mechanisms alongside Stable Persistence | [DEC-015_PACKAGE_TRANSACTION_COORDINATION.md](DEC-015_PACKAGE_TRANSACTION_COORDINATION.md) | `SLUG_PACKAGE_REFERENCE.md` §9 | — | — |
+| `DEC-016` | Technical PHP Compatibility with Stable Persistence | `SUPERSEDED` | `/` — PHP constraint and shared management pagination dependency | [DEC-016_PHP_TECHNICAL_COMPATIBILITY.md](DEC-016_PHP_TECHNICAL_COMPATIBILITY.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 | `DEC-013` | `DEC-017` |
+| `DEC-017` | Release Candidate Contract Compatibility | `ACTIVE` | `/` — RC contract compatibility boundary, PHP constraint, and shared management pagination dependency | [DEC-017_RC_CONTRACT_COMPATIBILITY.md](DEC-017_RC_CONTRACT_COMPATIBILITY.md) | `SLUG_PACKAGE_REFERENCE.md` §§3–4, 6.2, 10 and `CHANGELOG.md` | `DEC-016` | — |

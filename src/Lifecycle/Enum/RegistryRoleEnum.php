@@ -7,8 +7,8 @@ namespace Maatify\Slug\Lifecycle\Enum;
 /** Roles a slug claim may hold in the package-owned registry. */
 enum RegistryRoleEnum: string
 {
-    case CURRENT_CANONICAL = 'CURRENT_CANONICAL';
-    case HISTORICAL_CANONICAL = 'HISTORICAL_CANONICAL';
-    case ACTIVE_ALIAS = 'ACTIVE_ALIAS';
-    case RETIRED_ALIAS = 'RETIRED_ALIAS';
+    case CurrentCanonical = 'CURRENT_CANONICAL';
+    case HistoricalCanonical = 'HISTORICAL_CANONICAL';
+    case ActiveAlias = 'ACTIVE_ALIAS';
+    case RetiredAlias = 'RETIRED_ALIAS';
 }

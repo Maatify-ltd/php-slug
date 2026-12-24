@@ -82,6 +82,7 @@ jobs:
         php:
           - '8.4'
           - '8.5'
+          - '8.6'
     steps:
       - name: Checkout current commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,7 +105,7 @@ jobs:
           COMPOSER_NO_AUDIT: '0'
         run: bash tools/ci/run-gate.sh latest-tests
       - name: Run the MariaDB snapshot and PDO regression gate
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: |
           temp_caller="$(mktemp -d "$RUNNER_TEMP/slug-integration-path.XXXXXXXX")"
           trap 'rm -rf -- "$temp_caller"' EXIT
@@ -151,6 +152,7 @@ jobs:
         php:
           - '8.4'
           - '8.5'
+          - '8.6'
     steps:
       - name: Checkout current commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,6 +185,7 @@ jobs:
         php:
           - '8.4'
           - '8.5'
+          - '8.6'
     steps:
       - name: Checkout current commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -315,7 +318,7 @@ jobs:
           ln -s 'physical temporary' "$temp_caller/-"
           (
             cd "$temp_caller"
-            TMPDIR=- bash "$GITHUB_WORKSPACE/tools/ci/test-shell-paths.sh" "$RELEASE_ARTIFACT_TARGET"
+            TMPDIR=- bash "$GITHUB_WORKSPACE/tools/ci/test-shell-paths.sh"
           )
       - name: Verify the release artifact or inactive state
         run: bash tools/ci/run-gate.sh release-artifact "$RELEASE_ARTIFACT_SHA" "$RELEASE_ARTIFACT_TARGET"

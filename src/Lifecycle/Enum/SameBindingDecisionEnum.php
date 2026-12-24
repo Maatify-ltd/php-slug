@@ -7,14 +7,14 @@ namespace Maatify\Slug\Lifecycle\Enum;
 /** Outcomes used when a candidate already belongs to the requesting binding. */
 enum SameBindingDecisionEnum: string
 {
-    case NO_MATCH = 'NO_MATCH';
-    case REJECT_ASSIGNMENT = 'REJECT_ASSIGNMENT';
-    case NATURAL_NO_OP = 'NATURAL_NO_OP';
-    case RESTORE_HISTORICAL = 'RESTORE_HISTORICAL';
-    case REJECT_HISTORICAL_RESTORE = 'REJECT_HISTORICAL_RESTORE';
-    case ADD_ALIAS = 'ADD_ALIAS';
-    case REJECT_ALIAS_OPERATION = 'REJECT_ALIAS_OPERATION';
-    case RETIRE_ALIAS = 'RETIRE_ALIAS';
-    case REACTIVATE_ALIAS = 'REACTIVATE_ALIAS';
-    case PROMOTE_ALIAS = 'PROMOTE_ALIAS';
+    case NoMatch = 'NO_MATCH';
+    case RejectAssignment = 'REJECT_ASSIGNMENT';
+    case NaturalNoOp = 'NATURAL_NO_OP';
+    case RestoreHistorical = 'RESTORE_HISTORICAL';
+    case RejectHistoricalRestore = 'REJECT_HISTORICAL_RESTORE';
+    case AddAlias = 'ADD_ALIAS';
+    case RejectAliasOperation = 'REJECT_ALIAS_OPERATION';
+    case RetireAlias = 'RETIRE_ALIAS';
+    case ReactivateAlias = 'REACTIVATE_ALIAS';
+    case PromoteAlias = 'PROMOTE_ALIAS';
 }

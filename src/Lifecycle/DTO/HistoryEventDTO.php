@@ -52,14 +52,14 @@ final readonly class HistoryEventDTO implements JsonSerializable
         }
 
         $marker = in_array($eventType, [
-            HistoryEventTypeEnum::DEACTIVATED,
-            HistoryEventTypeEnum::REACTIVATED,
-            HistoryEventTypeEnum::OWNERSHIP_RELEASED_ALL,
+            HistoryEventTypeEnum::Deactivated,
+            HistoryEventTypeEnum::Reactivated,
+            HistoryEventTypeEnum::OwnershipReleasedAll,
         ], true);
         $adoption = in_array($eventType, [
-            HistoryEventTypeEnum::ADOPTED_CURRENT,
-            HistoryEventTypeEnum::ADOPTED_HISTORICAL,
-            HistoryEventTypeEnum::ADOPTED_ALIAS,
+            HistoryEventTypeEnum::AdoptedCurrent,
+            HistoryEventTypeEnum::AdoptedHistorical,
+            HistoryEventTypeEnum::AdoptedAlias,
         ], true);
 
         if ($adoption !== ($originalOccurredAt !== null)) {
@@ -76,9 +76,9 @@ final readonly class HistoryEventDTO implements JsonSerializable
             throw new SlugInvalidArgumentException('Previous slug and previous role snapshots must be paired.');
         }
         if (in_array($eventType, [
-            HistoryEventTypeEnum::CHANGED,
-            HistoryEventTypeEnum::RESTORED,
-            HistoryEventTypeEnum::ALIAS_PROMOTED,
+            HistoryEventTypeEnum::Changed,
+            HistoryEventTypeEnum::Restored,
+            HistoryEventTypeEnum::AliasPromoted,
         ], true) && $previousSlugSnapshot === null) {
             throw new SlugInvalidArgumentException('This history event requires a previous claim snapshot.');
         }

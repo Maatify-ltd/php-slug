@@ -29,13 +29,13 @@ Any contribution must strictly respect these boundaries. Architectural changes s
 
 Use a [repository checkout](https://github.com/Maatify-ltd/php-slug) for this setup and the commands below. The distribution archive ships the runtime, schema, and consumer examples. The [CI tooling](https://github.com/Maatify-ltd/php-slug/tree/main/tools/ci) and disposable database configuration are available in the checkout.
 
-- **PHP (Composer):** `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`
+- **PHP (Composer):** `^8.4`
 - **Runtime extensions:** `filter`, `intl`, `mbstring`, `pdo`, `pdo_mysql`
 - **Development extensions:** `pdo_sqlite` for the Factory unit test and `iconv` for the Composer development toolchain.
 - **Docker Engine:** Required for Integration, System, complete-suite, Consumer Harness, and examples-smoke gates.
 - **Docker Compose v2:** Required for the repository-owned Integration lifecycle.
 
-CI verifies PHP 8.4 and 8.5. Composer also admits newer PHP 8 minors within this range. Each newer minor needs its own security and compatibility evidence before it can be listed as supported.
+CI verifies PHP 8.4, 8.5, and 8.6. Composer also admits later PHP 8 minors within this range. Each later minor needs its own compatibility evidence before it can be listed as supported.
 
 The PHP runtime remains on the host or CI runner. The canonical disposable database uses
 `mysql:8.0.36`, binds a dynamic port on loopback, and uses the temporary database
@@ -53,16 +53,28 @@ Run the applicable gates from the repository root before submitting a pull reque
 ```bash
 bash tools/ci/run-gate.sh latest-quality
 ```
-This runs PHPStan and PHP-CS-Fixer.
+This runs PHPStan, the formatting check, and the other quality checks.
 
-Check the actual PHP interpreter for the PHP 8.4 lane and the declared Composer constraint boundaries:
+The formatting contract is the version-controlled [`.php-cs-fixer.php`](.php-cs-fixer.php): the non-risky `@PER-CS3x0` preset with the narrow adjustments explained in that file. Apply it or check it without changing files:
+
+```bash
+composer format
+```
+
+```bash
+composer format:check
+```
+
+The style gate runs the same non-mutating check. It also runs `tools/ci/verify-per-cs31.php`, a repository-owned set of narrow rules for operator placement, enum case names, multi-line layouts, and fall-through comments that the preset does not cover. These are local rules. They do not claim complete PER Coding Style 3.1 coverage, and the adopted [PHP Coding Style Standard](docs/php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) does not require them. The syntax check requires `declare(strict_types=1);` in every maintained PHP file.
+
+Verify and record the running Stable PHP interpreter for the PHP 8.4 lane, then check the declared Composer constraint boundaries:
 
 ```bash
 bash tools/ci/run-gate.sh php-runtime 8.4
 composer check:php-constraint
 ```
 
-Use `php-runtime 8.5` for the PHP 8.5 lane.
+Use `php-runtime 8.5` or `php-runtime 8.6` for the other lanes.
 
 ### 2. Run Test Suites
 
@@ -92,12 +104,12 @@ Run the complete maintained suite (Unit + Integration + System):
 composer test
 ```
 
-Resolve latest dependencies and run the complete suite:
+Resolve the latest dependencies for the running PHP version and run the complete suite. The gate ignores `config.platform.php` for this resolution and leaves `composer.json` unchanged:
 ```bash
 bash tools/ci/run-gate.sh latest-tests
 ```
 
-Resolve lowest dependencies and run the complete suite:
+Resolve the lowest dependencies for the lowest declared PHP version, then run PHPStan and the complete suite:
 ```bash
 bash tools/ci/run-gate.sh lowest-tests
 ```
@@ -180,7 +192,24 @@ bash tools/ci/test-release-artifact-active.sh
 
 For release qualification, run full applicable CI and archive verification on the same candidate commit on `main`. The automated result covers archive SHA and file contents, the Composer manifest, exact release identities and install commands, and the structural CHANGELOG and SECURITY checks.
 
-Review the archived documents on that same SHA and record the semantic result alongside the CI evidence before qualification. Confirm that the publication and availability claims, historical guidance, CHANGELOG allocation and date, and SECURITY support wording match the actual release state in context. Follow [CI Workflow Standard §2.5](https://github.com/Maatify-ltd/php-engineering-standards/blob/7f73468922d4e58b5d86cd9511e1081c28acf420/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification). Repeat verification if the candidate content changes. Tag, Release, and Publish remain subject to owner authorization after qualification.
+Review the archived documents on that same SHA and record the semantic result alongside the CI evidence before qualification. Confirm that the publication and availability claims, historical guidance, CHANGELOG allocation and date, and SECURITY support wording match the actual release state in context. Follow [CI Workflow Standard §2.5](https://github.com/Maatify-ltd/php-engineering-standards/blob/00b71f00231aaaca820703f40e429093cfebee2c/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification). Repeat verification if the candidate content changes. Tag, Release, and Publish remain subject to owner authorization after qualification.
+
+#### Obligation Coverage
+
+The [Library Presentation Standard §20.2](https://github.com/Maatify-ltd/php-engineering-standards/blob/00b71f00231aaaca820703f40e429093cfebee2c/standards/packages/LIBRARY_PRESENTATION_STANDARD.md#202-release-presentation-obligation-identifiers) defines these identifiers. Automated checks cover the mechanical part. The Lead reviews the semantic part on the same commit and target and records acceptance in the release pull request or issue, with the reviewed files, archive hashes, verdicts, and check results. Both parts must pass.
+
+| Identifier | Automated check | Lead review |
+|---|---|---|
+| `RP-MANIFEST` | Package name, stability settings, absence of a `version` key, and the Persistence constraint in each archive | Not required |
+| `RP-FILES` | Every required root document and every file under `src/`, `schema/`, `docs/guides/`, and `examples/` in each archive | Not required |
+| `RP-DIST` | Git archive and clean and populated Composer archives contain exactly the candidate's required files with matching bytes; any other file fails | Not required |
+| `RP-ID-TARGET` | Exact target in both READMEs and the package reference | No earlier release is presented as this artifact's identity |
+| `RP-INSTALL` | Exact install command in both reserved installation sections | The command is described as available only after publication, and no earlier release is the current target |
+| `RP-NO-FALSE-PUB` | None | No claim that the target is already published, latest, installable, or supported |
+| `RP-TIME-SCOPE` | None | Facts about earlier versions are explicitly time-scoped |
+| `RP-CL-STRUCT` | One exact undated target section, first after any `Unreleased` section | Not required |
+| `RP-CL-SEMANTIC` | None | Entries are allocated to the correct release, with no premature publication date |
+| `RP-SEC-LIFECYCLE` | `SECURITY.md` identifies the target and marks it unsupported | Artifact lifecycle is separate from supported lines, and only published Stable lines are described as supported |
 
 ### Published Artifact Verification
 
@@ -193,7 +222,7 @@ git fetch origin tag "$tag"
 bash tools/ci/verify-published-artifact.sh "${tag#v}" "$reference"
 ```
 
-The command isolates the external Composer project, home, cache and environment, sets `minimum-stability` to `stable` and grants RC allowance only to the exact Slug version and its pinned Persistence RC when applicable. It verifies the installed delivery mode and reference, the required Git files and their bytes, and release presentation in the installed directory. A zero exit verifies the installed bytes and structural checks and reports `PAV=SEMANTIC_REVIEW_REQUIRED`. Review the release claims in the README, package reference, CHANGELOG and SECURITY at the verified Git reference. The command has already proved that those files exactly match the installed bytes. Record the combined Published Artifact Verification result and retain the command output and semantic review with the release evidence. Use the existing Consumer Verification Harness for independent runtime evidence. See [CI Workflow Standard §2.6](https://github.com/Maatify-ltd/php-engineering-standards/blob/7f73468922d4e58b5d86cd9511e1081c28acf420/standards/packages/CI_WORKFLOW_STANDARD.md#26-published-artifact-verification).
+The command isolates the external Composer project, home, cache and environment, sets `minimum-stability` to `stable` and grants RC allowance only to the exact Slug version and its pinned Persistence RC when applicable. It verifies the installed delivery mode and reference, the required Git files and their bytes, and release presentation in the installed directory. A zero exit verifies the installed bytes and structural checks and reports `PAV=SEMANTIC_REVIEW_REQUIRED`. Review the release claims in the README, package reference, CHANGELOG and SECURITY at the verified Git reference. The command has already proved that those files exactly match the installed bytes. Record the combined Published Artifact Verification result and retain the command output and semantic review with the release evidence. Use the existing Consumer Verification Harness for independent runtime evidence. See [CI Workflow Standard §2.6](https://github.com/Maatify-ltd/php-engineering-standards/blob/00b71f00231aaaca820703f40e429093cfebee2c/standards/packages/CI_WORKFLOW_STANDARD.md#26-published-artifact-verification).
 
 Thank you for contributing to the stability and reliability of the Maatify Ecosystem!
 
@@ -209,7 +238,7 @@ read verification. Host READ ONLY transactions and both PDO buffering modes are 
 With the release-artifact prerequisites above installed, run this from the checkout:
 
 ```bash
-bash tools/ci/test-shell-paths.sh '1.0.0-rc.3'
+bash tools/ci/test-shell-paths.sh
 bash tools/ci/test-tmpdir-entrypoints.sh
 ```
 
@@ -217,10 +246,13 @@ The first command runs the actual PHP runtime and release-artifact gate commands
 `CDPATH` and absolute/relative `TMPDIR`, using relative and absolute script invocation
 from the checkout and a different working directory. It also directly invokes both
 release-artifact regression suites and the archive verifier, without the gate wrapper,
-with absolute/relative `TMPDIR` and nonempty `CDPATH`. All 28 cases use paths with spaces
-and reject Composer temporary-directory diagnostics even when the command exits zero.
-Pass the configured RC target, or an empty argument when no target is active.
-Working-tree shell edits are applied only to that disposable fixture. The real
+with absolute/relative `TMPDIR` and nonempty `CDPATH`. It runs these commands on two
+disposable fixtures: one with an active release target and one with no target. Both
+use the test-owned release documents in `tools/ci/release-artifact-fixture.sh`, which
+the archive regression suites also use, so the result does not depend on this
+checkout's live release documents. All 48 cases use paths with spaces and reject
+Composer temporary-directory diagnostics even when the command exits zero.
+Working-tree shell edits are applied only to the disposable fixtures. The real
 source index and working tree are left untouched. CI runs the same command.
 
 The second command runs 112 focused entry-point probes: seven scripts, relative and
@@ -249,6 +281,6 @@ After installing the prerequisites above, reproduce these runs from the checkout
     ln -s 'physical temporary' "$temp_caller/-"
     cd "$temp_caller"
     TMPDIR=- bash "$checkout_root/tools/ci/run-integration.sh" mariadb-snapshot
-    TMPDIR=- bash "$checkout_root/tools/ci/test-shell-paths.sh" '1.0.0-rc.3'
+    TMPDIR=- bash "$checkout_root/tools/ci/test-shell-paths.sh"
 )
 ```

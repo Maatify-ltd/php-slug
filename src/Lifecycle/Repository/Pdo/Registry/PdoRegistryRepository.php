@@ -23,6 +23,7 @@ use Maatify\Slug\Canonicalization\ValueObject\Slug;
 use Maatify\Slug\Canonicalization\ValueObject\SlugProfileKey;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoCapabilityGuard;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoDuplicateClassifier;
+use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoInsertedRowIdentity;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Support\PdoRowHydrator;
 use Maatify\Slug\Lifecycle\Repository\Registry\RegistryBindingRecord;
 use Maatify\Slug\Lifecycle\Repository\Registry\RegistryClaimRecord;
@@ -145,7 +146,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
                 'scope_id' => $scope->id,
                 'entity_type' => $entity->entityType,
                 'entity_key' => $entity->entityKey,
-                'status' => BindingStatusEnum::RELEASED->value,
+                'status' => BindingStatusEnum::Released->value,
                 'revision' => 0,
                 'history_sequence' => 0,
                 'created_at' => $now,
@@ -153,7 +154,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
             ]);
             $created = true;
         } catch (PDOException $exception) {
-            if (! PdoDuplicateClassifier::matches($exception, 'uk_binding_identity')) {
+            if (! PdoDuplicateClassifier::matches($exception, 'maa_slug_bindings', 'uk_binding_identity')) {
                 throw $exception;
             }
         }
@@ -391,7 +392,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
             if ($statement === false) {
                 throw new SlugPersistenceInvariantException('Unable to prepare the Registry claim insert.');
             }
-            $statement->execute([
+            $executed = $statement->execute([
                 'scope_id' => $scopeId,
                 'binding_id' => $bindingId,
                 'slug' => $slug->value,
@@ -400,16 +401,21 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
                 'updated_at' => $now,
             ]);
         } catch (PDOException $exception) {
-            if (PdoDuplicateClassifier::matches($exception, 'uk_registry_scope_slug')) {
+            if (PdoDuplicateClassifier::matches($exception, 'maa_slug_registry', 'uk_registry_scope_slug')) {
                 return null;
             }
             throw $exception;
         }
-
-        $id = filter_var($this->pdo->lastInsertId(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) {
-            throw new SlugPersistenceInvariantException('Registry claim insert did not return a valid id.');
+        if (! $executed) {
+            throw new SlugPersistenceInvariantException('Registry claim insert was not executed.');
         }
+
+        $id = PdoInsertedRowIdentity::require(
+            $this->pdo,
+            'maa_slug_registry',
+            ['scope_id' => $scopeId, 'binding_id' => $bindingId, 'slug' => $slug->value],
+            'Registry claim insert did not return a valid id.',
+        );
         $this->lockProjection->insertClaimKeys($scopeId, $bindingId, $slug->value, $id);
 
         // The write flow already holds the Scope, Binding, and inserted Registry
@@ -435,7 +441,7 @@ final readonly class PdoRegistryRepository implements RegistryRepositoryInterfac
         }
         $statement->execute([
             'current_registry_id' => $registryId,
-            'status' => BindingStatusEnum::ACTIVE->value,
+            'status' => BindingStatusEnum::Active->value,
             'updated_at' => $this->timestamp(),
             'binding_id' => $bindingId,
             'expected_revision' => $expectedRevision,

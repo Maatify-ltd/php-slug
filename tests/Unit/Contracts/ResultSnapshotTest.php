@@ -75,8 +75,8 @@ final class ResultSnapshotTest extends TestCase
 
         self::assertSame($sourceBefore, $result->sourceResult->before);
         self::assertSame($sourceAfter, $result->sourceResult->after);
-        self::assertSame(BindingStatusEnum::ACTIVE, $sourceBefore->state->status);
-        self::assertSame(BindingStatusEnum::INACTIVE, $sourceAfter->state->status);
+        self::assertSame(BindingStatusEnum::Active, $sourceBefore->state->status);
+        self::assertSame(BindingStatusEnum::Inactive, $sourceAfter->state->status);
         self::assertSame($sourceAfter->state->currentSlug?->value, $sourceAfter->currentClaim?->slug->value);
         self::assertSame($sourceAfter->currentClaim?->slug->value, $sourceClaim->value);
         self::assertSame(1, $sourceBefore->state->revision);
@@ -88,13 +88,13 @@ final class ResultSnapshotTest extends TestCase
         self::assertNull($result->targetResult->before);
         self::assertSame($result->targetAfter, $result->targetResult->after);
         self::assertSame($result->targetAfter->currentClaim?->slug->value, $targetClaim->value);
-        self::assertSame(BindingStatusEnum::ACTIVE, $result->targetAfter->state->status);
+        self::assertSame(BindingStatusEnum::Active, $result->targetAfter->state->status);
         self::assertSame(1, $result->targetAfter->state->revision);
         self::assertSame(1, $result->targetResult->revision);
         self::assertSame(1, $result->targetRevision);
 
-        self::assertSame(HistoryEventTypeEnum::SCOPE_TRANSITIONED_OUT, $result->sourceResult->historyEvents[0]->eventType);
-        self::assertSame(HistoryEventTypeEnum::SCOPE_TRANSITIONED_IN, $result->targetResult->historyEvents[0]->eventType);
+        self::assertSame(HistoryEventTypeEnum::ScopeTransitionedOut, $result->sourceResult->historyEvents[0]->eventType);
+        self::assertSame(HistoryEventTypeEnum::ScopeTransitionedIn, $result->targetResult->historyEvents[0]->eventType);
         self::assertSame($result->sourceResult->historyEvents[0], $result->historyEvents[0]);
         self::assertSame($result->targetResult->historyEvents[0], $result->historyEvents[1]);
     }

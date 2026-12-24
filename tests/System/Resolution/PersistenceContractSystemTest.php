@@ -686,8 +686,8 @@ final class PersistenceContractSystemTest extends MySqlIntegrationTestCase
             $move = new TransitionScopeCommand(
                 $source,
                 $targetScope,
-                $path === 'move' ? ScopeTransitionModeEnum::MOVE : ScopeTransitionModeEnum::PARALLEL,
-                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'destination-slug'),
+                $path === 'move' ? ScopeTransitionModeEnum::Move : ScopeTransitionModeEnum::Parallel,
+                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'destination-slug'),
                 1,
                 $audit,
             );

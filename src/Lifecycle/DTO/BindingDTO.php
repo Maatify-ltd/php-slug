@@ -25,16 +25,16 @@ final readonly class BindingDTO implements JsonSerializable
         if ($id < 0) {
             throw new SlugInvalidArgumentException('id must be non-negative.');
         }
-        if ($state->status === BindingStatusEnum::RELEASED && $currentClaim !== null) {
+        if ($state->status === BindingStatusEnum::Released && $currentClaim !== null) {
             throw new SlugInvalidArgumentException('Released binding cannot have a current claim.');
         }
-        if ($state->status !== BindingStatusEnum::RELEASED && $currentClaim === null) {
+        if ($state->status !== BindingStatusEnum::Released && $currentClaim === null) {
             throw new SlugInvalidArgumentException('Active or inactive binding requires a current claim.');
         }
         if ($currentClaim !== null && $currentClaim->slug->value !== $state->currentSlug?->value) {
             throw new SlugInvalidArgumentException('Binding current claim must match current slug.');
         }
-        if ($currentClaim !== null && ($currentClaim->role !== RegistryRoleEnum::CURRENT_CANONICAL || ! $identity->equals($currentClaim->binding))) {
+        if ($currentClaim !== null && ($currentClaim->role !== RegistryRoleEnum::CurrentCanonical || ! $identity->equals($currentClaim->binding))) {
             throw new SlugInvalidArgumentException('Binding current claim must be canonical and owned by that Binding.');
         }
     }

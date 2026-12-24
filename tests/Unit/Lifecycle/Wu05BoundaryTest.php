@@ -84,13 +84,13 @@ final class Wu05BoundaryTest extends TestCase
         $draft = new HistoryEventDraft(
             10,
             4,
-            HistoryEventTypeEnum::CHANGED,
+            HistoryEventTypeEnum::Changed,
             $scope,
             $entity,
             $slug,
             Slug::fromProfile($slugProfile, 'previous'),
-            RegistryRoleEnum::CURRENT_CANONICAL,
-            RegistryRoleEnum::HISTORICAL_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
+            RegistryRoleEnum::HistoricalCanonical,
             null,
             null,
             null,
@@ -102,7 +102,7 @@ final class Wu05BoundaryTest extends TestCase
         self::assertNotNull($draft->slugSnapshot);
         self::assertSame('current', $draft->slugSnapshot->value);
         self::assertSame('previous', $draft->previousSlugSnapshot?->value);
-        self::assertSame(RegistryRoleEnum::HISTORICAL_CANONICAL, $draft->previousClaimRoleSnapshot);
+        self::assertSame(RegistryRoleEnum::HistoricalCanonical, $draft->previousClaimRoleSnapshot);
     }
 
     public function testHistoryClaimSnapshotsMustKeepPreviousValuesPaired(): void
@@ -114,12 +114,12 @@ final class Wu05BoundaryTest extends TestCase
             1,
             10,
             1,
-            HistoryEventTypeEnum::ASSIGNED,
+            HistoryEventTypeEnum::Assigned,
             new SlugScope('unit', null, null),
             new EntityReference('product', '1'),
             Slug::fromProfile($profile, 'current'),
             Slug::fromProfile($profile, 'previous'),
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
             null,
             null,
             null,
@@ -136,39 +136,39 @@ final class Wu05BoundaryTest extends TestCase
     {
         $classifier = new SameBindingOwnershipClassifier();
         $roles = [
-            RegistryRoleEnum::CURRENT_CANONICAL,
-            RegistryRoleEnum::HISTORICAL_CANONICAL,
-            RegistryRoleEnum::ACTIVE_ALIAS,
-            RegistryRoleEnum::RETIRED_ALIAS,
+            RegistryRoleEnum::CurrentCanonical,
+            RegistryRoleEnum::HistoricalCanonical,
+            RegistryRoleEnum::ActiveAlias,
+            RegistryRoleEnum::RetiredAlias,
         ];
-        $assignmentExpected = array_fill(0, count($roles), SameBindingDecisionEnum::REJECT_ASSIGNMENT);
-        foreach ([OperationTypeEnum::ASSIGN_EXACT, OperationTypeEnum::ASSIGN_GENERATED] as $operation) {
+        $assignmentExpected = array_fill(0, count($roles), SameBindingDecisionEnum::RejectAssignment);
+        foreach ([OperationTypeEnum::AssignExact, OperationTypeEnum::AssignGenerated] as $operation) {
             foreach ($roles as $index => $role) {
                 self::assertSame($assignmentExpected[$index], $classifier->classify($operation, $role));
             }
         }
 
-        foreach ([OperationTypeEnum::CHANGE_EXACT, OperationTypeEnum::CHANGE_GENERATED] as $operation) {
-            self::assertSame(SameBindingDecisionEnum::NATURAL_NO_OP, $classifier->classify($operation, RegistryRoleEnum::CURRENT_CANONICAL));
-            self::assertSame(SameBindingDecisionEnum::RESTORE_HISTORICAL, $classifier->classify($operation, RegistryRoleEnum::HISTORICAL_CANONICAL));
-            self::assertSame(SameBindingDecisionEnum::REJECT_ALIAS_OPERATION, $classifier->classify($operation, RegistryRoleEnum::ACTIVE_ALIAS));
-            self::assertSame(SameBindingDecisionEnum::REJECT_ALIAS_OPERATION, $classifier->classify($operation, RegistryRoleEnum::RETIRED_ALIAS));
+        foreach ([OperationTypeEnum::ChangeExact, OperationTypeEnum::ChangeGenerated] as $operation) {
+            self::assertSame(SameBindingDecisionEnum::NaturalNoOp, $classifier->classify($operation, RegistryRoleEnum::CurrentCanonical));
+            self::assertSame(SameBindingDecisionEnum::RestoreHistorical, $classifier->classify($operation, RegistryRoleEnum::HistoricalCanonical));
+            self::assertSame(SameBindingDecisionEnum::RejectAliasOperation, $classifier->classify($operation, RegistryRoleEnum::ActiveAlias));
+            self::assertSame(SameBindingDecisionEnum::RejectAliasOperation, $classifier->classify($operation, RegistryRoleEnum::RetiredAlias));
         }
 
-        self::assertSame(SameBindingDecisionEnum::RESTORE_HISTORICAL, $classifier->classify(OperationTypeEnum::RESTORE_HISTORICAL, RegistryRoleEnum::HISTORICAL_CANONICAL));
-        foreach ([RegistryRoleEnum::CURRENT_CANONICAL, RegistryRoleEnum::ACTIVE_ALIAS, RegistryRoleEnum::RETIRED_ALIAS] as $role) {
-            self::assertSame(SameBindingDecisionEnum::REJECT_HISTORICAL_RESTORE, $classifier->classify(OperationTypeEnum::RESTORE_HISTORICAL, $role));
+        self::assertSame(SameBindingDecisionEnum::RestoreHistorical, $classifier->classify(OperationTypeEnum::RestoreHistorical, RegistryRoleEnum::HistoricalCanonical));
+        foreach ([RegistryRoleEnum::CurrentCanonical, RegistryRoleEnum::ActiveAlias, RegistryRoleEnum::RetiredAlias] as $role) {
+            self::assertSame(SameBindingDecisionEnum::RejectHistoricalRestore, $classifier->classify(OperationTypeEnum::RestoreHistorical, $role));
         }
 
-        self::assertSame(SameBindingDecisionEnum::ADD_ALIAS, $classifier->classify(OperationTypeEnum::ADD_ALIAS, RegistryRoleEnum::HISTORICAL_CANONICAL));
-        self::assertSame(SameBindingDecisionEnum::NATURAL_NO_OP, $classifier->classify(OperationTypeEnum::ADD_ALIAS, RegistryRoleEnum::ACTIVE_ALIAS));
-        foreach ([RegistryRoleEnum::CURRENT_CANONICAL, RegistryRoleEnum::RETIRED_ALIAS] as $role) {
-            self::assertSame(SameBindingDecisionEnum::REJECT_ALIAS_OPERATION, $classifier->classify(OperationTypeEnum::ADD_ALIAS, $role));
+        self::assertSame(SameBindingDecisionEnum::AddAlias, $classifier->classify(OperationTypeEnum::AddAlias, RegistryRoleEnum::HistoricalCanonical));
+        self::assertSame(SameBindingDecisionEnum::NaturalNoOp, $classifier->classify(OperationTypeEnum::AddAlias, RegistryRoleEnum::ActiveAlias));
+        foreach ([RegistryRoleEnum::CurrentCanonical, RegistryRoleEnum::RetiredAlias] as $role) {
+            self::assertSame(SameBindingDecisionEnum::RejectAliasOperation, $classifier->classify(OperationTypeEnum::AddAlias, $role));
         }
 
-        self::assertSame(SameBindingDecisionEnum::RETIRE_ALIAS, $classifier->classify(OperationTypeEnum::RETIRE_ALIAS, RegistryRoleEnum::ACTIVE_ALIAS));
-        self::assertSame(SameBindingDecisionEnum::REACTIVATE_ALIAS, $classifier->classify(OperationTypeEnum::REACTIVATE_ALIAS, RegistryRoleEnum::RETIRED_ALIAS));
-        self::assertSame(SameBindingDecisionEnum::PROMOTE_ALIAS, $classifier->classify(OperationTypeEnum::PROMOTE_ALIAS, RegistryRoleEnum::ACTIVE_ALIAS));
+        self::assertSame(SameBindingDecisionEnum::RetireAlias, $classifier->classify(OperationTypeEnum::RetireAlias, RegistryRoleEnum::ActiveAlias));
+        self::assertSame(SameBindingDecisionEnum::ReactivateAlias, $classifier->classify(OperationTypeEnum::ReactivateAlias, RegistryRoleEnum::RetiredAlias));
+        self::assertSame(SameBindingDecisionEnum::PromoteAlias, $classifier->classify(OperationTypeEnum::PromoteAlias, RegistryRoleEnum::ActiveAlias));
     }
 
     public function testHistoryEventApplicabilityMatrixAcceptsMarkersClaimsPreviousSnapshotsAndAdoptionTimestamps(): void
@@ -180,17 +180,17 @@ final class Wu05BoundaryTest extends TestCase
         $previous = Slug::fromProfile($profile, 'previous');
         $accepted = 0;
 
-        foreach ([HistoryEventTypeEnum::DEACTIVATED, HistoryEventTypeEnum::REACTIVATED, HistoryEventTypeEnum::OWNERSHIP_RELEASED_ALL] as $eventType) {
+        foreach ([HistoryEventTypeEnum::Deactivated, HistoryEventTypeEnum::Reactivated, HistoryEventTypeEnum::OwnershipReleasedAll] as $eventType) {
             new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, null, null, null, null, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), null);
         }
-        foreach ([HistoryEventTypeEnum::ASSIGNED, HistoryEventTypeEnum::ALIAS_ADDED, HistoryEventTypeEnum::ALIAS_RETIRED, HistoryEventTypeEnum::ALIAS_REACTIVATED, HistoryEventTypeEnum::OWNERSHIP_RELEASED, HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_OUT, HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_IN] as $eventType) {
-            new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, $slug, null, RegistryRoleEnum::ACTIVE_ALIAS, null, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), null);
+        foreach ([HistoryEventTypeEnum::Assigned, HistoryEventTypeEnum::AliasAdded, HistoryEventTypeEnum::AliasRetired, HistoryEventTypeEnum::AliasReactivated, HistoryEventTypeEnum::OwnershipReleased, HistoryEventTypeEnum::OwnershipTransferredOut, HistoryEventTypeEnum::OwnershipTransferredIn] as $eventType) {
+            new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, $slug, null, RegistryRoleEnum::ActiveAlias, null, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), null);
         }
-        foreach ([HistoryEventTypeEnum::CHANGED, HistoryEventTypeEnum::RESTORED, HistoryEventTypeEnum::ALIAS_PROMOTED] as $eventType) {
-            new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, $slug, $previous, RegistryRoleEnum::CURRENT_CANONICAL, RegistryRoleEnum::HISTORICAL_CANONICAL, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), null);
+        foreach ([HistoryEventTypeEnum::Changed, HistoryEventTypeEnum::Restored, HistoryEventTypeEnum::AliasPromoted] as $eventType) {
+            new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, $slug, $previous, RegistryRoleEnum::CurrentCanonical, RegistryRoleEnum::HistoricalCanonical, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), null);
         }
-        foreach ([HistoryEventTypeEnum::ADOPTED_CURRENT, HistoryEventTypeEnum::ADOPTED_HISTORICAL, HistoryEventTypeEnum::ADOPTED_ALIAS] as $eventType) {
-            new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, $slug, null, RegistryRoleEnum::CURRENT_CANONICAL, null, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), new DateTimeImmutable('2025-12-31T23:59:59.123456Z'));
+        foreach ([HistoryEventTypeEnum::AdoptedCurrent, HistoryEventTypeEnum::AdoptedHistorical, HistoryEventTypeEnum::AdoptedAlias] as $eventType) {
+            new HistoryEventDTO(1, 10, ++$accepted, $eventType, $scope, $entity, $slug, null, RegistryRoleEnum::CurrentCanonical, null, null, null, null, null, null, null, new DateTimeImmutable('2026-01-01T00:00:00.123456Z'), new DateTimeImmutable('2025-12-31T23:59:59.123456Z'));
         }
 
         self::assertSame(16, $accepted);
@@ -208,7 +208,7 @@ final class Wu05BoundaryTest extends TestCase
         );
         $actual = $method->invoke(
             $service,
-            OperationTypeEnum::ASSIGN_EXACT,
+            OperationTypeEnum::AssignExact,
             $identity,
             ['mode' => 'EXACT', 'value' => 'hello'],
             ['mode' => 'EXACT', 'value' => 'replacement'],
@@ -254,19 +254,19 @@ final class Wu05BoundaryTest extends TestCase
     public function testTransferResultMatrixPreservesCurrentChangedRestoredAndAllNonCurrentRoles(): void
     {
         $changed = ContractFixtures::transfer();
-        self::assertSame(RegistryRoleEnum::CURRENT_CANONICAL, $changed->transferredClaim->role);
-        self::assertSame(ChangeTypeEnum::CHANGED, $changed->sourceReplacementResult?->changeType);
-        self::assertSame(BindingStatusEnum::RELEASED, $changed->targetResult->before?->state->status);
+        self::assertSame(RegistryRoleEnum::CurrentCanonical, $changed->transferredClaim->role);
+        self::assertSame(ChangeTypeEnum::Changed, $changed->sourceReplacementResult?->changeType);
+        self::assertSame(BindingStatusEnum::Released, $changed->targetResult->before?->state->status);
 
         $restored = $this->restoredTransfer($changed);
-        self::assertSame(RegistryRoleEnum::CURRENT_CANONICAL, $restored->transferredClaim->role);
-        self::assertSame(ChangeTypeEnum::RESTORED, $restored->sourceReplacementResult?->changeType);
+        self::assertSame(RegistryRoleEnum::CurrentCanonical, $restored->transferredClaim->role);
+        self::assertSame(ChangeTypeEnum::Restored, $restored->sourceReplacementResult?->changeType);
 
-        foreach ([RegistryRoleEnum::HISTORICAL_CANONICAL, RegistryRoleEnum::ACTIVE_ALIAS, RegistryRoleEnum::RETIRED_ALIAS] as $role) {
+        foreach ([RegistryRoleEnum::HistoricalCanonical, RegistryRoleEnum::ActiveAlias, RegistryRoleEnum::RetiredAlias] as $role) {
             $nonCurrent = ContractFixtures::nonCurrentTransfer($role);
             self::assertSame($role, $nonCurrent->transferredClaim->role);
             self::assertNull($nonCurrent->sourceReplacementResult);
-            self::assertSame(BindingStatusEnum::ACTIVE, $nonCurrent->targetResult->before?->state->status);
+            self::assertSame(BindingStatusEnum::Active, $nonCurrent->targetResult->before?->state->status);
         }
     }
 
@@ -288,16 +288,16 @@ final class Wu05BoundaryTest extends TestCase
             506,
             2,
             $sourceAfter->identity,
-            HistoryEventTypeEnum::RESTORED,
+            HistoryEventTypeEnum::Restored,
             $replacement,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
             $moved,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
         );
         $sourceTransferEvent = $changed->sourceResult->historyEvents[1];
         $targetTransferEvent = $targetResult->historyEvents[0];
         $replacementResult = new SlugMutationResultDTO(
-            OperationTypeEnum::ATOMIC_TRANSFER,
+            OperationTypeEnum::AtomicTransfer,
             null,
             false,
             $sourceBefore,
@@ -305,13 +305,13 @@ final class Wu05BoundaryTest extends TestCase
             [$sourceAfter->currentClaim],
             $moved,
             $replacement,
-            ChangeTypeEnum::RESTORED,
+            ChangeTypeEnum::Restored,
             2,
             [$restoredEvent],
         );
 
         return new AtomicTransferResultDTO(
-            OperationTypeEnum::ATOMIC_TRANSFER,
+            OperationTypeEnum::AtomicTransfer,
             null,
             false,
             new BindingStateResultDTO($sourceBefore, $sourceAfter, true, 2, [$restoredEvent, $sourceTransferEvent]),

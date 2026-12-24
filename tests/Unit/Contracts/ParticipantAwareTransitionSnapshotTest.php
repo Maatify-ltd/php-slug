@@ -108,11 +108,11 @@ final class ParticipantAwareTransitionSnapshotTest extends TestCase
             new ScopeProfileRequestDTO(new SlugScope('target', null, null), $targetProfile->key()),
             new EntityReference('product', '1'),
         );
-        $sourceBefore = $this->binding($sourceIdentity, $sourceProfile, 100, 'src-hello', 200, BindingStatusEnum::ACTIVE, 1);
-        $sourceAfter = $this->binding($sourceIdentity, $sourceProfile, 100, 'src-hello', 200, BindingStatusEnum::INACTIVE, 2);
-        $targetAfter = $this->binding($targetIdentity, $targetProfile, 300, 'tgt-world', 301, BindingStatusEnum::ACTIVE, 1);
-        $sourceEvent = $this->history($sourceIdentity, 100, 501, 2, HistoryEventTypeEnum::SCOPE_TRANSITIONED_OUT, Slug::fromProfile($sourceProfile, 'src-hello'), $targetIdentity);
-        $targetEvent = $this->history($targetIdentity, 300, 502, 1, HistoryEventTypeEnum::SCOPE_TRANSITIONED_IN, Slug::fromProfile($targetProfile, 'tgt-world'), $sourceIdentity);
+        $sourceBefore = $this->binding($sourceIdentity, $sourceProfile, 100, 'src-hello', 200, BindingStatusEnum::Active, 1);
+        $sourceAfter = $this->binding($sourceIdentity, $sourceProfile, 100, 'src-hello', 200, BindingStatusEnum::Inactive, 2);
+        $targetAfter = $this->binding($targetIdentity, $targetProfile, 300, 'tgt-world', 301, BindingStatusEnum::Active, 1);
+        $sourceEvent = $this->history($sourceIdentity, 100, 501, 2, HistoryEventTypeEnum::ScopeTransitionedOut, Slug::fromProfile($sourceProfile, 'src-hello'), $targetIdentity);
+        $targetEvent = $this->history($targetIdentity, 300, 502, 1, HistoryEventTypeEnum::ScopeTransitionedIn, Slug::fromProfile($targetProfile, 'tgt-world'), $sourceIdentity);
         $sourceClaim = $sourceAfter->currentClaim;
         $targetClaim = $targetAfter->currentClaim;
         if ($sourceClaim === null || $targetClaim === null) {
@@ -120,10 +120,10 @@ final class ParticipantAwareTransitionSnapshotTest extends TestCase
         }
 
         $transition = new ScopeTransitionResultDTO(
-            OperationTypeEnum::TRANSITION_SCOPE,
+            OperationTypeEnum::TransitionScope,
             null,
             false,
-            ScopeTransitionModeEnum::MOVE,
+            ScopeTransitionModeEnum::Move,
             true,
             new BindingStateResultDTO($sourceBefore, $sourceAfter, true, 2, [$sourceEvent]),
             new BindingStateResultDTO(null, $targetAfter, true, 1, [$targetEvent]),
@@ -155,7 +155,7 @@ final class ParticipantAwareTransitionSnapshotTest extends TestCase
             $id,
             $identity,
             new BindingStateDTO($status, $slug, $revision, $revision),
-            new RegistryClaimDTO($claimId, $identity, $slug, RegistryRoleEnum::CURRENT_CANONICAL, $this->date(), $this->date()),
+            new RegistryClaimDTO($claimId, $identity, $slug, RegistryRoleEnum::CurrentCanonical, $this->date(), $this->date()),
             $this->date(),
             $this->date(),
         );
@@ -179,7 +179,7 @@ final class ParticipantAwareTransitionSnapshotTest extends TestCase
             $identity->entity,
             $slug,
             null,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
             null,
             $counterparty->scopeProfile->scope,
             $counterparty->entity,
@@ -290,7 +290,7 @@ final class DifferentialFixtureProfile implements SlugProfileInterface
     /** Treats the participant segment as canonical for snapshot decoding. */
     public function canonicalizeLookup(string $decodedSegment): LookupCanonicalizationDTO
     {
-        return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::CANONICAL, Slug::fromProfile($this, $decodedSegment));
+        return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::Canonical, Slug::fromProfile($this, $decodedSegment));
     }
 
     /** Requires the participant prefix and lowercase suffix used by the fixture. */

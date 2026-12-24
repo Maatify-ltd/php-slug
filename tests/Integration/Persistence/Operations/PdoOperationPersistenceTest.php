@@ -42,7 +42,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         try {
             $reservation = $operationRepository->reserve(
                 $operationKey,
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 $fingerprint,
                 'mutation',
                 1,
@@ -53,7 +53,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
             $fixture = ContractFixtures::mutation();
             $snapshot = \Maatify\Slug\Lifecycle\Mapper\ResultSnapshot\ResultSnapshotEncoder::encode($fixture);
             $snapshot = str_replace('"operation_key":null', '"operation_key":"' . $operationKey . '"', $snapshot);
-            $metadata = new ResultSnapshotMetadata('mutation', 1, OperationTypeEnum::ASSIGN_EXACT, $operationKey, $snapshot);
+            $metadata = new ResultSnapshotMetadata('mutation', 1, OperationTypeEnum::AssignExact, $operationKey, $snapshot);
             $operationRepository->commitSnapshot($reservation->operation->id, $metadata, $profiles);
 
             $stored = $operationRepository->findByParticipant($binding->id, 'request-42');
@@ -84,7 +84,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         try {
             $repository->reserve(
                 str_repeat('a', 32),
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 str_repeat('b', 64),
                 'mutation',
                 1,
@@ -113,7 +113,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         try {
             $reservation = $repository->reserve(
                 $operationKey,
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 str_repeat('b', 64),
                 'mutation',
                 1,
@@ -124,7 +124,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
             $snapshot = $this->snapshotWithOperationKey(ResultSnapshotEncoder::encode(ContractFixtures::mutation()), $operationKey);
             $repository->commitSnapshot(
                 $reservation->operation->id,
-                new ResultSnapshotMetadata('mutation', 1, OperationTypeEnum::ASSIGN_EXACT, $operationKey, $snapshot),
+                new ResultSnapshotMetadata('mutation', 1, OperationTypeEnum::AssignExact, $operationKey, $snapshot),
                 $profiles,
             );
             self::assertSame('0', $this->countRows($independent, 'SELECT COUNT(*) FROM maa_slug_operations'));
@@ -153,7 +153,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         try {
             $repository->reserve(
                 str_repeat('c', 32),
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 str_repeat('d', 64),
                 'mutation',
                 1,
@@ -249,9 +249,9 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         $participant = new OperationParticipant($binding->id, 'replay-key', 'SINGLE');
         self::assertTrue($this->pdo->beginTransaction());
         try {
-            $reservation = $repository->reserve($operationKey, OperationTypeEnum::ASSIGN_EXACT, $fingerprint, 'mutation', 1, [$participant]);
+            $reservation = $repository->reserve($operationKey, OperationTypeEnum::AssignExact, $fingerprint, 'mutation', 1, [$participant]);
             $snapshot = $this->snapshotWithOperationKey(ResultSnapshotEncoder::encode(ContractFixtures::mutation()), $operationKey);
-            $repository->commitSnapshot($reservation->operation->id, new ResultSnapshotMetadata('mutation', 1, OperationTypeEnum::ASSIGN_EXACT, $operationKey, $snapshot), $profiles);
+            $repository->commitSnapshot($reservation->operation->id, new ResultSnapshotMetadata('mutation', 1, OperationTypeEnum::AssignExact, $operationKey, $snapshot), $profiles);
             self::assertTrue($this->pdo->commit());
         } catch (\Throwable $throwable) {
             if ($this->pdo->inTransaction()) {
@@ -262,7 +262,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
 
         self::assertTrue($this->pdo->beginTransaction());
         try {
-            $replay = $repository->reserve($operationKey, OperationTypeEnum::ASSIGN_EXACT, $fingerprint, 'mutation', 1, [$participant]);
+            $replay = $repository->reserve($operationKey, OperationTypeEnum::AssignExact, $fingerprint, 'mutation', 1, [$participant]);
             self::assertFalse($replay->created);
             self::assertTrue($replay->isReplay());
             self::assertTrue($this->pdo->commit());
@@ -281,7 +281,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         try {
             $repository->reserve(
                 $operationKey,
-                OperationTypeEnum::ASSIGN_EXACT,
+                OperationTypeEnum::AssignExact,
                 $fingerprint,
                 'mutation',
                 1,
@@ -297,7 +297,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
 
         self::assertTrue($this->pdo->beginTransaction());
         try {
-            $repository->reserve($operationKey, OperationTypeEnum::ASSIGN_EXACT, str_repeat('c', 64), 'mutation', 1, [$participant]);
+            $repository->reserve($operationKey, OperationTypeEnum::AssignExact, str_repeat('c', 64), 'mutation', 1, [$participant]);
             self::fail('A fingerprint mismatch must be an idempotency conflict.');
         } catch (SlugIdempotencyConflictException) {
             self::assertTrue($this->pdo->rollBack());
@@ -330,7 +330,7 @@ final class PdoOperationPersistenceTest extends MySqlIntegrationTestCase
         $winnerKey = str_repeat('d', 32);
         $loserKey = str_repeat('e', 32);
         $fingerprint = str_repeat('f', 64);
-        $operationType = OperationTypeEnum::ASSIGN_EXACT;
+        $operationType = OperationTypeEnum::AssignExact;
         $snapshot = $this->snapshotWithOperationKey(ResultSnapshotEncoder::encode(ContractFixtures::mutation($binding->id)), $winnerKey);
         $metadata = new ResultSnapshotMetadata('mutation', 1, $operationType, $winnerKey, $snapshot);
         $winnerRepository = new PdoOperationRepository($winner, $this->clock(), $winnerCapabilities);

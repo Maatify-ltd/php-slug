@@ -38,7 +38,7 @@ final class PdoRegistryRepositoryTest extends TestCase
         $profile = $profiles->get(new SlugProfileKey('ascii-v1'));
 
         try {
-            $repository->insertClaim(1, 1, Slug::fromProfile($profile, 'candidate'), RegistryRoleEnum::CURRENT_CANONICAL);
+            $repository->insertClaim(1, 1, Slug::fromProfile($profile, 'candidate'), RegistryRoleEnum::CurrentCanonical);
             self::fail('Expected the original PDOException to propagate.');
         } catch (PDOException $actual) {
             self::assertSame($failure, $actual);

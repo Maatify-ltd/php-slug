@@ -101,8 +101,8 @@ try {
         $engine->transitionScope(new TransitionScopeCommand(
             $identity($sourceNamespace, $sourceEntity),
             new ScopeProfileRequestDTO(new SlugScope($targetNamespace, null, null), new SlugProfileKey('ascii-v1')),
-            ScopeTransitionModeEnum::MOVE,
-            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, $value),
+            ScopeTransitionModeEnum::Move,
+            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, $value),
             $sourceRevision,
             new AuditContextDTO(),
         ));

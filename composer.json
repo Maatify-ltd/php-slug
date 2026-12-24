@@ -43,18 +43,19 @@
     "maatify/exceptions": "^1.0",
     "maatify/php-persistence": "^1.0",
     "maatify/shared-common": "^1.0",
-    "php": ">=8.4.27 <8.5.0 || >=8.5.12 <9.0.0"
+    "php": "^8.4"
   },
   "require-dev": {
     "composer/semver": "^3.4",
     "friendsofphp/php-cs-fixer": "^3.94",
-    "phpstan/phpstan": "^2.1",
+    "phpstan/phpstan": "^2.4.1",
     "phpunit/phpunit": "^11.5"
   },
   "scripts": {
     "analyse": "phpstan analyse",
     "check:php-constraint": "@php tools/ci/verify-php-constraint.php",
     "format": "php-cs-fixer fix",
+    "format:check": "php-cs-fixer fix --dry-run --diff --sequential --using-cache=no",
     "test": "bash tools/ci/run-gate.sh test",
     "test:unit": "bash tools/ci/run-gate.sh test-unit",
     "test:integration": "bash tools/ci/run-gate.sh test-integration"
@@ -63,7 +64,7 @@
     "optimize-autoloader": true,
     "sort-packages": true,
     "platform": {
-      "php": "8.4.27"
+      "php": "8.4.0"
     },
     "policy": {
       "advisories": {

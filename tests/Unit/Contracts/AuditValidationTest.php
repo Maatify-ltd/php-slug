@@ -21,9 +21,9 @@ final class AuditValidationTest extends TestCase
             700,
             1,
             ContractFixtures::identity(1),
-            HistoryEventTypeEnum::ASSIGNED,
+            HistoryEventTypeEnum::Assigned,
             ContractFixtures::slug('hello'),
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
         );
         $event = new \Maatify\Slug\Lifecycle\DTO\HistoryEventDTO(
             $event->id,

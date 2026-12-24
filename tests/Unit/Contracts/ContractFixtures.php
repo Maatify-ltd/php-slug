@@ -81,7 +81,7 @@ final class ContractFixtures
         BindingIdentityDTO $identity,
         Slug $slug,
         int $id,
-        RegistryRoleEnum $role = RegistryRoleEnum::CURRENT_CANONICAL,
+        RegistryRoleEnum $role = RegistryRoleEnum::CurrentCanonical,
     ): RegistryClaimDTO {
         return new RegistryClaimDTO($id, $identity, $slug, $role, self::date(), self::date());
     }
@@ -92,17 +92,17 @@ final class ContractFixtures
         int $id,
         string $slugValue = 'hello',
         int $claimId = 200,
-        BindingStatusEnum $status = BindingStatusEnum::ACTIVE,
+        BindingStatusEnum $status = BindingStatusEnum::Active,
         int $revision = 1,
-        ?RegistryRoleEnum $role = RegistryRoleEnum::CURRENT_CANONICAL,
+        ?RegistryRoleEnum $role = RegistryRoleEnum::CurrentCanonical,
         ?int $historySequence = null,
     ): BindingDTO {
         $slug = self::slug($slugValue);
-        $claim = $status === BindingStatusEnum::RELEASED || $role === null ? null : self::claim($identity, $slug, $claimId, $role);
+        $claim = $status === BindingStatusEnum::Released || $role === null ? null : self::claim($identity, $slug, $claimId, $role);
         return new BindingDTO(
             $id,
             $identity,
-            new BindingStateDTO($status, $status === BindingStatusEnum::RELEASED ? null : $slug, $revision, $historySequence ?? $revision),
+            new BindingStateDTO($status, $status === BindingStatusEnum::Released ? null : $slug, $revision, $historySequence ?? $revision),
             $claim,
             self::date(),
             self::date(),
@@ -156,7 +156,7 @@ final class ContractFixtures
             throw new \LogicException('Fixture binding must have a current claim.');
         }
         return new SlugMutationResultDTO(
-            OperationTypeEnum::ASSIGN_EXACT,
+            OperationTypeEnum::AssignExact,
             null,
             false,
             null,
@@ -164,9 +164,9 @@ final class ContractFixtures
             [$claim],
             null,
             $slug,
-            ChangeTypeEnum::ASSIGNED,
+            ChangeTypeEnum::Assigned,
             1,
-            [self::history($bindingId, 500, 1, $identity, HistoryEventTypeEnum::ASSIGNED, $slug, RegistryRoleEnum::CURRENT_CANONICAL)],
+            [self::history($bindingId, 500, 1, $identity, HistoryEventTypeEnum::Assigned, $slug, RegistryRoleEnum::CurrentCanonical)],
         );
     }
 
@@ -175,21 +175,21 @@ final class ContractFixtures
     {
         $sourceIdentity = self::identity(1, 'catalog');
         $targetIdentity = self::identity(1, 'store');
-        $sourceBefore = self::binding($sourceIdentity, $sourceId, 'hello', 200, BindingStatusEnum::ACTIVE, 1);
-        $sourceAfter = self::binding($sourceIdentity, $sourceId, 'hello', 200, BindingStatusEnum::INACTIVE, 2);
-        $targetAfter = self::binding($targetIdentity, $targetId, 'hello', 201, BindingStatusEnum::ACTIVE, 1);
+        $sourceBefore = self::binding($sourceIdentity, $sourceId, 'hello', 200, BindingStatusEnum::Active, 1);
+        $sourceAfter = self::binding($sourceIdentity, $sourceId, 'hello', 200, BindingStatusEnum::Inactive, 2);
+        $targetAfter = self::binding($targetIdentity, $targetId, 'hello', 201, BindingStatusEnum::Active, 1);
         $sourceClaim = $sourceAfter->currentClaim;
         $targetClaim = $targetAfter->currentClaim;
         if ($sourceClaim === null || $targetClaim === null) {
             throw new \LogicException('MOVE transition bindings must have current claims.');
         }
-        $sourceEvent = self::history($sourceId, 501, 2, $sourceIdentity, HistoryEventTypeEnum::SCOPE_TRANSITIONED_OUT, self::slug('hello'), RegistryRoleEnum::CURRENT_CANONICAL, counterparty: $targetIdentity);
-        $targetEvent = self::history($targetId, 502, 1, $targetIdentity, HistoryEventTypeEnum::SCOPE_TRANSITIONED_IN, self::slug('hello'), RegistryRoleEnum::CURRENT_CANONICAL, counterparty: $sourceIdentity);
+        $sourceEvent = self::history($sourceId, 501, 2, $sourceIdentity, HistoryEventTypeEnum::ScopeTransitionedOut, self::slug('hello'), RegistryRoleEnum::CurrentCanonical, counterparty: $targetIdentity);
+        $targetEvent = self::history($targetId, 502, 1, $targetIdentity, HistoryEventTypeEnum::ScopeTransitionedIn, self::slug('hello'), RegistryRoleEnum::CurrentCanonical, counterparty: $sourceIdentity);
         return new ScopeTransitionResultDTO(
-            OperationTypeEnum::TRANSITION_SCOPE,
+            OperationTypeEnum::TransitionScope,
             null,
             false,
-            ScopeTransitionModeEnum::MOVE,
+            ScopeTransitionModeEnum::Move,
             true,
             new BindingStateResultDTO($sourceBefore, $sourceAfter, true, 2, [$sourceEvent]),
             new BindingStateResultDTO(null, $targetAfter, true, 1, [$targetEvent]),
@@ -210,29 +210,29 @@ final class ContractFixtures
     {
         $sourceIdentity = self::identity(1);
         $targetIdentity = self::identity(2);
-        $sourceBefore = self::binding($sourceIdentity, $sourceId, 'hello', 200, BindingStatusEnum::ACTIVE, 1);
-        $sourceAfter = self::binding($sourceIdentity, $sourceId, 'replacement', 202, BindingStatusEnum::ACTIVE, 2, historySequence: 3);
-        $targetBefore = self::binding($targetIdentity, $targetId, 'hello', 201, BindingStatusEnum::RELEASED, 0);
-        $targetAfter = self::binding($targetIdentity, $targetId, 'hello', 201, BindingStatusEnum::ACTIVE, 1);
+        $sourceBefore = self::binding($sourceIdentity, $sourceId, 'hello', 200, BindingStatusEnum::Active, 1);
+        $sourceAfter = self::binding($sourceIdentity, $sourceId, 'replacement', 202, BindingStatusEnum::Active, 2, historySequence: 3);
+        $targetBefore = self::binding($targetIdentity, $targetId, 'hello', 201, BindingStatusEnum::Released, 0);
+        $targetAfter = self::binding($targetIdentity, $targetId, 'hello', 201, BindingStatusEnum::Active, 1);
         $hello = self::slug('hello');
         $replacement = self::slug('replacement');
-        $sourceReplacementEvent = self::history($sourceId, 506, 2, $sourceIdentity, HistoryEventTypeEnum::CHANGED, $replacement, RegistryRoleEnum::CURRENT_CANONICAL, $hello, RegistryRoleEnum::CURRENT_CANONICAL);
-        $sourceTransferEvent = self::history($sourceId, 504, 3, $sourceIdentity, HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_OUT, $hello, RegistryRoleEnum::CURRENT_CANONICAL, counterparty: $targetIdentity);
-        $targetTransferEvent = self::history($targetId, 505, 1, $targetIdentity, HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_IN, $hello, RegistryRoleEnum::CURRENT_CANONICAL, counterparty: $sourceIdentity);
+        $sourceReplacementEvent = self::history($sourceId, 506, 2, $sourceIdentity, HistoryEventTypeEnum::Changed, $replacement, RegistryRoleEnum::CurrentCanonical, $hello, RegistryRoleEnum::CurrentCanonical);
+        $sourceTransferEvent = self::history($sourceId, 504, 3, $sourceIdentity, HistoryEventTypeEnum::OwnershipTransferredOut, $hello, RegistryRoleEnum::CurrentCanonical, counterparty: $targetIdentity);
+        $targetTransferEvent = self::history($targetId, 505, 1, $targetIdentity, HistoryEventTypeEnum::OwnershipTransferredIn, $hello, RegistryRoleEnum::CurrentCanonical, counterparty: $sourceIdentity);
         $transferredClaim = $targetAfter->currentClaim;
         $replacementClaim = $sourceAfter->currentClaim;
         if ($transferredClaim === null || $replacementClaim === null) {
             throw new \LogicException('Fixture transfer bindings must have current claims.');
         }
         return new AtomicTransferResultDTO(
-            OperationTypeEnum::ATOMIC_TRANSFER,
+            OperationTypeEnum::AtomicTransfer,
             null,
             false,
             new BindingStateResultDTO($sourceBefore, $sourceAfter, true, 2, [$sourceReplacementEvent, $sourceTransferEvent]),
             new BindingStateResultDTO($targetBefore, $targetAfter, true, 1, [$targetTransferEvent]),
             $transferredClaim,
             new SlugMutationResultDTO(
-                OperationTypeEnum::ATOMIC_TRANSFER,
+                OperationTypeEnum::AtomicTransfer,
                 null,
                 false,
                 $sourceBefore,
@@ -240,7 +240,7 @@ final class ContractFixtures
                 [$replacementClaim],
                 $hello,
                 $replacement,
-                ChangeTypeEnum::CHANGED,
+                ChangeTypeEnum::Changed,
                 2,
                 [$sourceReplacementEvent],
             ),
@@ -255,17 +255,17 @@ final class ContractFixtures
     {
         $source = self::identity(10, 'transfer-unit');
         $target = self::identity(20, 'transfer-unit');
-        $sourceBefore = self::binding($source, 100, 'source-current', 200, BindingStatusEnum::ACTIVE, 1);
-        $sourceAfter = self::binding($source, 100, 'source-current', 200, BindingStatusEnum::ACTIVE, 2);
-        $targetBefore = self::binding($target, 300, 'target-current', 201, BindingStatusEnum::ACTIVE, 1);
-        $targetAfter = self::binding($target, 300, 'target-current', 201, BindingStatusEnum::ACTIVE, 2);
+        $sourceBefore = self::binding($source, 100, 'source-current', 200, BindingStatusEnum::Active, 1);
+        $sourceAfter = self::binding($source, 100, 'source-current', 200, BindingStatusEnum::Active, 2);
+        $targetBefore = self::binding($target, 300, 'target-current', 201, BindingStatusEnum::Active, 1);
+        $targetAfter = self::binding($target, 300, 'target-current', 201, BindingStatusEnum::Active, 2);
         $moved = self::slug('moved');
         $transferred = self::claim($target, $moved, 999, $role);
-        $sourceEvent = self::history(100, 501, 2, $source, HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_OUT, $moved, $role, counterparty: $target);
-        $targetEvent = self::history(300, 502, 2, $target, HistoryEventTypeEnum::OWNERSHIP_TRANSFERRED_IN, $moved, $role, counterparty: $source);
+        $sourceEvent = self::history(100, 501, 2, $source, HistoryEventTypeEnum::OwnershipTransferredOut, $moved, $role, counterparty: $target);
+        $targetEvent = self::history(300, 502, 2, $target, HistoryEventTypeEnum::OwnershipTransferredIn, $moved, $role, counterparty: $source);
 
         return new AtomicTransferResultDTO(
-            OperationTypeEnum::ATOMIC_TRANSFER,
+            OperationTypeEnum::AtomicTransfer,
             null,
             false,
             new BindingStateResultDTO($sourceBefore, $sourceAfter, true, 2, [$sourceEvent]),
@@ -289,13 +289,13 @@ final class ContractFixtures
             throw new \LogicException('Fixture adoption binding must have a current claim.');
         }
         return new AdoptionResultDTO(
-            OperationTypeEnum::ADOPT_CURRENT,
+            OperationTypeEnum::AdoptCurrent,
             null,
             false,
             null,
             $after,
             $adoptedClaim,
-            self::history($bindingId, 600, 1, $identity, HistoryEventTypeEnum::ADOPTED_CURRENT, $slug, RegistryRoleEnum::CURRENT_CANONICAL, null, null, self::date()),
+            self::history($bindingId, 600, 1, $identity, HistoryEventTypeEnum::AdoptedCurrent, $slug, RegistryRoleEnum::CurrentCanonical, null, null, self::date()),
         );
     }
 }
@@ -332,7 +332,7 @@ final class FixtureProfile implements SlugProfileInterface
     /** Treats the decoded fixture segment as canonical without normalization. */
     public function canonicalizeLookup(string $decodedSegment): LookupCanonicalizationDTO
     {
-        return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::CANONICAL, Slug::fromProfile($this, $decodedSegment));
+        return new LookupCanonicalizationDTO($this->profileKey, $decodedSegment, InputFormCanonicalityEnum::Canonical, Slug::fromProfile($this, $decodedSegment));
     }
 
     /** Applies the fixture slug grammar so invalid contract inputs still fail. */

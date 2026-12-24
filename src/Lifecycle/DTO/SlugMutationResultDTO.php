@@ -51,7 +51,7 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
         }
         $this->assertAffectedClaims($affectedClaims, $after);
         // The enclosing transfer carries the out event after its nested replacement.
-        $trailingEvents = $operationType === OperationTypeEnum::ATOMIC_TRANSFER ? 1 : 0;
+        $trailingEvents = $operationType === OperationTypeEnum::AtomicTransfer ? 1 : 0;
         $after->assertResultEvidence($before, $historyEvents, $trailingEvents);
         $this->assertOutcome();
     }
@@ -60,17 +60,17 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
     private function assertOutcome(): void
     {
         $allowed = match ($this->operationType) {
-            OperationTypeEnum::ASSIGN_EXACT, OperationTypeEnum::ASSIGN_GENERATED => [ChangeTypeEnum::ASSIGNED],
-            OperationTypeEnum::CHANGE_EXACT, OperationTypeEnum::CHANGE_GENERATED, OperationTypeEnum::ATOMIC_TRANSFER => [ChangeTypeEnum::CHANGED, ChangeTypeEnum::RESTORED],
-            OperationTypeEnum::RESTORE_HISTORICAL => [ChangeTypeEnum::RESTORED],
-            OperationTypeEnum::DEACTIVATE => [ChangeTypeEnum::DEACTIVATED],
-            OperationTypeEnum::REACTIVATE => [ChangeTypeEnum::REACTIVATED],
-            OperationTypeEnum::RELEASE_CLAIM => [ChangeTypeEnum::RELEASED],
-            OperationTypeEnum::RELEASE_ALL => [ChangeTypeEnum::RELEASED_ALL],
-            OperationTypeEnum::ADD_ALIAS => [ChangeTypeEnum::ALIAS_ADDED],
-            OperationTypeEnum::RETIRE_ALIAS => [ChangeTypeEnum::ALIAS_RETIRED],
-            OperationTypeEnum::REACTIVATE_ALIAS => [ChangeTypeEnum::ALIAS_REACTIVATED],
-            OperationTypeEnum::PROMOTE_ALIAS => [ChangeTypeEnum::ALIAS_PROMOTED],
+            OperationTypeEnum::AssignExact, OperationTypeEnum::AssignGenerated => [ChangeTypeEnum::Assigned],
+            OperationTypeEnum::ChangeExact, OperationTypeEnum::ChangeGenerated, OperationTypeEnum::AtomicTransfer => [ChangeTypeEnum::Changed, ChangeTypeEnum::Restored],
+            OperationTypeEnum::RestoreHistorical => [ChangeTypeEnum::Restored],
+            OperationTypeEnum::Deactivate => [ChangeTypeEnum::Deactivated],
+            OperationTypeEnum::Reactivate => [ChangeTypeEnum::Reactivated],
+            OperationTypeEnum::ReleaseClaim => [ChangeTypeEnum::Released],
+            OperationTypeEnum::ReleaseAll => [ChangeTypeEnum::ReleasedAll],
+            OperationTypeEnum::AddAlias => [ChangeTypeEnum::AliasAdded],
+            OperationTypeEnum::RetireAlias => [ChangeTypeEnum::AliasRetired],
+            OperationTypeEnum::ReactivateAlias => [ChangeTypeEnum::AliasReactivated],
+            OperationTypeEnum::PromoteAlias => [ChangeTypeEnum::AliasPromoted],
             default => [],
         };
         if (! in_array($this->changeType, $allowed, true)) {
@@ -94,8 +94,8 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
     {
         $before = $this->before;
         if (
-            ! in_array($this->operationType, [OperationTypeEnum::CHANGE_EXACT, OperationTypeEnum::CHANGE_GENERATED, OperationTypeEnum::ADD_ALIAS], true)
-            || ! in_array($this->changeType, [ChangeTypeEnum::CHANGED, ChangeTypeEnum::ALIAS_ADDED], true)
+            ! in_array($this->operationType, [OperationTypeEnum::ChangeExact, OperationTypeEnum::ChangeGenerated, OperationTypeEnum::AddAlias], true)
+            || ! in_array($this->changeType, [ChangeTypeEnum::Changed, ChangeTypeEnum::AliasAdded], true)
             || $before === null || $before->currentClaim?->matches($this->after->currentClaim) !== true
             || $before->state->jsonSerialize() !== $this->after->state->jsonSerialize()
             || $before->createdAt != $this->after->createdAt || $before->updatedAt != $this->after->updatedAt
@@ -113,18 +113,18 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
         $beforeClaim = $this->before?->currentClaim;
         $sameCurrent = $beforeClaim?->matches($this->after->currentClaim) === true;
         $valid = match ($this->changeType) {
-            ChangeTypeEnum::ASSIGNED => ($beforeStatus === null || $beforeStatus === BindingStatusEnum::RELEASED)
-                && $afterStatus === BindingStatusEnum::ACTIVE && $this->previousSlug === null,
-            ChangeTypeEnum::CHANGED, ChangeTypeEnum::RESTORED, ChangeTypeEnum::ALIAS_PROMOTED
+            ChangeTypeEnum::Assigned => ($beforeStatus === null || $beforeStatus === BindingStatusEnum::Released)
+                && $afterStatus === BindingStatusEnum::Active && $this->previousSlug === null,
+            ChangeTypeEnum::Changed, ChangeTypeEnum::Restored, ChangeTypeEnum::AliasPromoted
                 => $beforeClaim !== null && $beforeStatus === $afterStatus
                 && ! $beforeClaim->sharesKeyWithinScope($this->after->currentClaim)
                 && $this->previousSlug?->value === $beforeClaim->slug->value
-                && ($this->operationType === OperationTypeEnum::ATOMIC_TRANSFER || $this->retainsFormerCurrent($beforeClaim)),
-            ChangeTypeEnum::DEACTIVATED => $beforeStatus === BindingStatusEnum::ACTIVE && $afterStatus === BindingStatusEnum::INACTIVE && $sameCurrent,
-            ChangeTypeEnum::REACTIVATED => $beforeStatus === BindingStatusEnum::INACTIVE && $afterStatus === BindingStatusEnum::ACTIVE && $sameCurrent,
-            ChangeTypeEnum::RELEASED_ALL => $beforeClaim !== null && $afterStatus === BindingStatusEnum::RELEASED
+                && ($this->operationType === OperationTypeEnum::AtomicTransfer || $this->retainsFormerCurrent($beforeClaim)),
+            ChangeTypeEnum::Deactivated => $beforeStatus === BindingStatusEnum::Active && $afterStatus === BindingStatusEnum::Inactive && $sameCurrent,
+            ChangeTypeEnum::Reactivated => $beforeStatus === BindingStatusEnum::Inactive && $afterStatus === BindingStatusEnum::Active && $sameCurrent,
+            ChangeTypeEnum::ReleasedAll => $beforeClaim !== null && $afterStatus === BindingStatusEnum::Released
                 && $this->affectedClaims === [] && $this->previousSlug?->value === $beforeClaim->slug->value,
-            ChangeTypeEnum::RELEASED, ChangeTypeEnum::ALIAS_ADDED, ChangeTypeEnum::ALIAS_RETIRED, ChangeTypeEnum::ALIAS_REACTIVATED
+            ChangeTypeEnum::Released, ChangeTypeEnum::AliasAdded, ChangeTypeEnum::AliasRetired, ChangeTypeEnum::AliasReactivated
                 => $beforeStatus === $afterStatus && $sameCurrent,
         };
         if (! $valid) {
@@ -139,7 +139,7 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
             $this->affectedClaims,
             static fn(RegistryClaimDTO $claim): bool => $claim->id === $before->id
                 && $claim->slug->value === $before->slug->value
-                && $claim->role === RegistryRoleEnum::HISTORICAL_CANONICAL,
+                && $claim->role === RegistryRoleEnum::HistoricalCanonical,
         );
     }
 
@@ -147,14 +147,14 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
     private function assertHistoryOutcome(HistoryEventDTO $event): void
     {
         $expected = match ($this->changeType) {
-            ChangeTypeEnum::RELEASED => HistoryEventTypeEnum::OWNERSHIP_RELEASED,
-            ChangeTypeEnum::RELEASED_ALL => HistoryEventTypeEnum::OWNERSHIP_RELEASED_ALL,
+            ChangeTypeEnum::Released => HistoryEventTypeEnum::OwnershipReleased,
+            ChangeTypeEnum::ReleasedAll => HistoryEventTypeEnum::OwnershipReleasedAll,
             default => HistoryEventTypeEnum::from($this->changeType->value),
         };
         if ($event->eventType !== $expected) {
             throw new SlugInvalidArgumentException('Mutation history must match its outcome.');
         }
-        if ($expected === HistoryEventTypeEnum::OWNERSHIP_RELEASED_ALL) {
+        if ($expected === HistoryEventTypeEnum::OwnershipReleasedAll) {
             $this->assertReleaseAllHistory();
             return;
         }
@@ -163,17 +163,17 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
         }
 
         $valid = match ($this->changeType) {
-            ChangeTypeEnum::ASSIGNED => $event->slugSnapshot?->value === $this->currentSlug?->value
-                && $event->claimRoleSnapshot === RegistryRoleEnum::CURRENT_CANONICAL && $event->previousSlugSnapshot === null,
-            ChangeTypeEnum::CHANGED, ChangeTypeEnum::RESTORED, ChangeTypeEnum::ALIAS_PROMOTED => $event->slugSnapshot?->value === $this->currentSlug?->value
-                && $event->claimRoleSnapshot === RegistryRoleEnum::CURRENT_CANONICAL
+            ChangeTypeEnum::Assigned => $event->slugSnapshot?->value === $this->currentSlug?->value
+                && $event->claimRoleSnapshot === RegistryRoleEnum::CurrentCanonical && $event->previousSlugSnapshot === null,
+            ChangeTypeEnum::Changed, ChangeTypeEnum::Restored, ChangeTypeEnum::AliasPromoted => $event->slugSnapshot?->value === $this->currentSlug?->value
+                && $event->claimRoleSnapshot === RegistryRoleEnum::CurrentCanonical
                 && $event->previousSlugSnapshot?->value === $this->previousSlug?->value
-                && $event->previousClaimRoleSnapshot === RegistryRoleEnum::CURRENT_CANONICAL,
-            ChangeTypeEnum::RELEASED => $event->slugSnapshot?->value === $this->previousSlug?->value
-                && $event->claimRoleSnapshot !== RegistryRoleEnum::CURRENT_CANONICAL,
-            ChangeTypeEnum::ALIAS_ADDED, ChangeTypeEnum::ALIAS_REACTIVATED => $event->claimRoleSnapshot === RegistryRoleEnum::ACTIVE_ALIAS
+                && $event->previousClaimRoleSnapshot === RegistryRoleEnum::CurrentCanonical,
+            ChangeTypeEnum::Released => $event->slugSnapshot?->value === $this->previousSlug?->value
+                && $event->claimRoleSnapshot !== RegistryRoleEnum::CurrentCanonical,
+            ChangeTypeEnum::AliasAdded, ChangeTypeEnum::AliasReactivated => $event->claimRoleSnapshot === RegistryRoleEnum::ActiveAlias
                 && $this->containsHistoryClaim($event),
-            ChangeTypeEnum::ALIAS_RETIRED => $event->claimRoleSnapshot === RegistryRoleEnum::RETIRED_ALIAS
+            ChangeTypeEnum::AliasRetired => $event->claimRoleSnapshot === RegistryRoleEnum::RetiredAlias
                 && $this->containsHistoryClaim($event),
             default => true,
         };
@@ -198,7 +198,7 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
         $releasedCurrent = false;
         $releasedSlugs = [];
         foreach (array_slice($this->historyEvents, 1) as $event) {
-            if ($event->eventType !== HistoryEventTypeEnum::OWNERSHIP_RELEASED || $event->slugSnapshot === null) {
+            if ($event->eventType !== HistoryEventTypeEnum::OwnershipReleased || $event->slugSnapshot === null) {
                 throw new SlugInvalidArgumentException('Release-all history must follow its marker with ownership releases.');
             }
             $key = RegistryClaimDTO::scopeSlugKey($event->slugSnapshot);
@@ -206,7 +206,7 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
                 throw new SlugInvalidArgumentException('Release-all history must record each released Registry key once.');
             }
             $releasedSlugs[$key] = true;
-            if ($event->claimRoleSnapshot === RegistryRoleEnum::CURRENT_CANONICAL) {
+            if ($event->claimRoleSnapshot === RegistryRoleEnum::CurrentCanonical) {
                 if ($releasedCurrent || $event->slugSnapshot->value !== $this->previousSlug?->value) {
                     throw new SlugInvalidArgumentException('Release-all history must identify the one former current claim.');
                 }
@@ -232,7 +232,7 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
         $previous = null;
         $foundCurrent = false;
         $seenSlugs = [];
-        $releasedKey = $this->changeType === ChangeTypeEnum::RELEASED && $this->previousSlug !== null
+        $releasedKey = $this->changeType === ChangeTypeEnum::Released && $this->previousSlug !== null
             ? RegistryClaimDTO::scopeSlugKey($this->previousSlug) : null;
         foreach ($items as $item) {
             if (! $item instanceof RegistryClaimDTO || ! $after->identity->equals($item->binding)) {
@@ -247,7 +247,7 @@ final readonly class SlugMutationResultDTO implements JsonSerializable
                 throw new SlugInvalidArgumentException('The claim list cannot contain duplicate Registry slugs or the released slug.');
             }
             $seenSlugs[$key] = true;
-            if ($item->role === RegistryRoleEnum::CURRENT_CANONICAL) {
+            if ($item->role === RegistryRoleEnum::CurrentCanonical) {
                 if ($foundCurrent || ! $item->matches($after->currentClaim)) {
                     throw new SlugInvalidArgumentException('The claim list must agree with the after state on its single current claim.');
                 }

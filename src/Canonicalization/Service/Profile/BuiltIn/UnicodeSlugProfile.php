@@ -57,14 +57,14 @@ final class UnicodeSlugProfile extends AbstractBuiltinSlugProfile
                 return new LookupCanonicalizationDTO(
                     $this->profileKey,
                     $decodedSegment,
-                    $canonical === $decodedSegment ? InputFormCanonicalityEnum::CANONICAL : InputFormCanonicalityEnum::NON_CANONICAL,
+                    $canonical === $decodedSegment ? InputFormCanonicalityEnum::Canonical : InputFormCanonicalityEnum::NonCanonical,
                     Slug::fromProfile($this, $canonical),
                 );
             },
             fn(): LookupCanonicalizationDTO => new LookupCanonicalizationDTO(
                 $this->profileKey,
                 $decodedSegment,
-                InputFormCanonicalityEnum::INVALID,
+                InputFormCanonicalityEnum::Invalid,
                 null,
             ),
         );
