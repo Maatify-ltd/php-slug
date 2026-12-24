@@ -371,6 +371,40 @@ final class CrossScopeContentionSystemTest extends MySqlIntegrationTestCase
         self::assertSame(0, $this->probeRows($waiter));
     }
 
+    #[DataProvider('transactionOwners')]
+    public function testALockTimeoutWhileCreatingABindingInANewScopeKeepsThePdoException(bool $host): void
+    {
+        $this->seed();
+        $this->engine($this->pdo)->ensureScope($this->scope('new'));
+        $holder = $this->session();
+        $holder->beginTransaction();
+        // Locks the end of the projection, where the first Binding of the newest Scope adds its boundaries.
+        $locked = $holder->query('SELECT id FROM maa_slug_registry_lock_keys FORCE INDEX (uk_registry_lock_partition) WHERE scope_id > 1000000 FOR UPDATE');
+        self::assertNotFalse($locked);
+        self::assertSame([], $locked->fetchAll());
+
+        $waiter = $this->session();
+        $before = $this->rowCounts($waiter);
+        if ($host) {
+            $waiter->beginTransaction();
+        }
+        try {
+            $this->mutate($this->engine($waiter), 'new', 'assign first', 'waiting', 'request');
+            self::fail('The new Binding must wait for the locked end of the projection.');
+        } catch (PDOException $exception) {
+            self::assertSame(1205, $exception->errorInfo[1] ?? null);
+            self::assertSame($host, $waiter->inTransaction());
+        } finally {
+            if ($waiter->inTransaction()) {
+                $waiter->rollBack();
+            }
+            $holder->rollBack();
+        }
+
+        self::assertSame($before, $this->rowCounts($waiter));
+        $this->mutate($this->engine($waiter), 'new', 'assign first', 'waiting', 'request');
+    }
+
     /** @return iterable<string, array{bool}> */
     public static function transactionOwners(): iterable
     {
