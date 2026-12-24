@@ -144,7 +144,7 @@ CI repeats the Canonicalization, Unicode, and runtime checks on macOS. Run them 
 bash tools/ci/run-gate.sh runtime-portability-checks
 ```
 
-A pull request skips the macOS job only when every changed path is listed as irrelevant in `tools/ci/runtime-portability-relevance.sh`. Any other path, including a new one, requires the job. Pushes to `main` and the integration branches always run it. A required macOS job that fails or gets no runner fails `CI Gate (stable)`.
+A pull request skips the macOS job only when every changed path is listed as irrelevant in `tools/ci/runtime-portability-relevance.sh`: Markdown under `docs/`, the listed root documents, and the existing schema scripts. Any other path requires the job, including every path under `src/` and `tests/`. Pushes to `main` and the integration branches always run it. A required macOS job that fails or gets no runner fails `CI Gate (stable)`. See [DEC-022](https://github.com/Maatify-ltd/php-slug/blob/main/docs/decisions/DEC-022_MACOS_CHECK_RELEVANCE.md).
 
 ### 6. Workflow Linting and Diff Checks
 
