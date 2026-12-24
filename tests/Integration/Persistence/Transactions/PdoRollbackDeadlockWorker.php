@@ -8,7 +8,7 @@ require dirname(__DIR__, 4) . '/vendor/autoload.php';
 
 $table = $argv[1] ?? '';
 if (
-    preg_match('/\Amaa_slug_rollback_test_[a-f0-9]{16}\z/', $table) !== 1
+    preg_match('/\A(?:maa_slug_rollback|policy_loss)_test_[a-f0-9]{16}\z/', $table) !== 1
     || ! str_ends_with((string) getenv('SLUG_TEST_DB_NAME'), '_test')
 ) {
     throw new RuntimeException('Expected an isolated rollback fixture.');

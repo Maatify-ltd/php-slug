@@ -454,6 +454,12 @@ On failure or invariant violation, the operation uses its transaction or savepoi
 
 When the package owns the transaction and an internal callback returns a `PdoTransactionRollback` request, the coordinator returns the carried value only after PDO reports an active transaction and the server acknowledges the rollback command. This confirms rollback of the active transaction seen by PDO. Callbacks and Host collaborators must leave transaction control to its owner, including avoiding statements that implicitly end the transaction. Ending or replacing the transaction inside a callback is outside the supported contract. See [the exception contract](#12-exception-contract) for an unconfirmed rollback.
 
+The server can also end the transaction by itself, for example when it chooses the connection as a deadlock victim. Each mutation calls `ReservedSlugPolicyInterface` inside a guard savepoint, whether the package or the Host owns the transaction. If the savepoint no longer exists after the call, the mutation stops with `SlugTransactionParticipationException` before any further package write, even when the policy swallowed the error. Advisory availability checks call the policy directly without a savepoint.
+
+A policy may run queries on the injected PDO. It must let database errors propagate and close its results before returning. The guard covers only the reservation policy. `ClockInterface` and custom profiles also run inside mutations and must not use this connection.
+
+After any `SlugTransactionParticipationException` in a Host transaction, roll back that transaction and repeat the whole unit of work if needed. Do not commit it. When the server has already ended the transaction, earlier Host writes are lost, but `PDO::inTransaction()` and `PDO::commit()` can still return `true`.
+
 ## 10. Management, Resolution, and Pagination
 
 `resolve` reads a decoded segment and returns `SlugResolutionDTO` even for `NONE` and `INVALID`. `MatchKindEnum` distinguishes `CURRENT`, `ALIAS`, `HISTORICAL`, `RETIRED_ALIAS`, and `NONE`, and does not return live resolution for `RELEASED`. `INACTIVE` remains matchable; the Host owns the 404, 410, or redirect decision.
@@ -605,7 +611,7 @@ Built-in keys cannot be replaced, and duplicate registration is rejected. Persis
 
 #### Reserved policy
 
-`ReservedSlugPolicyInterface` is a Host-owned extension point. The Host owns its reserved vocabulary and policy, while the Package invokes it through the Public contract during lifecycle operations. The Package must not be documented as owning Host-specific reservation data.
+`ReservedSlugPolicyInterface` is a Host-owned extension point. The Host owns its reserved vocabulary and policy, while the Package invokes it through the Public contract during lifecycle operations. The Package must not be documented as owning Host-specific reservation data. A policy that queries the injected PDO must follow the [transaction rules for Host callbacks](#9-persistence-transactions-and-concurrency).
 
 #### Extension boundaries
 
@@ -777,7 +783,7 @@ SlugPurgeNotPermittedException, SlugTransactionParticipationException,
 SlugUnsupportedDriverException, SlugPersistenceInvariantException
 ```
 
-The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to driver error `1062` on the expected unique key, as described in the claim rules above. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged.
+The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to driver error `1062` on the expected unique key, as described in the claim rules above. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. If the transaction ends during a reservation policy call, the failure is `SlugTransactionParticipationException` with the message `Unable to confirm the transaction after a Host callback.`. In a Host transaction it arrives as the `previous` of the cleanup failure. An exception thrown by the policy itself follows the callback rule above. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged.
 
 For an [owned rollback request](#9-persistence-transactions-and-concurrency), if `PDO::inTransaction()` returns `false` before rollback, the coordinator raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the package-owned transaction.` and `previous === null`. This reports an unconfirmed outcome. The state reading establishes neither rollback nor commit and gives the Host no assurance that the connection was cleaned up or can be reused. The package performs no automatic retry. A throwable from the state check propagates unchanged. If the rollback command returns `false` or throws a PDO exception, the coordinator reports `Unable to roll back the package transaction.`, retaining the PDO exception as `previous` when present.
 
