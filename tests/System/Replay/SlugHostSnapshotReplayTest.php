@@ -58,8 +58,8 @@ final class SlugHostSnapshotReplayTest extends MySqlIntegrationTestCase
             'transition' => static fn(SlugEngine $engine, bool $changed) => $engine->transitionScope(new TransitionScopeCommand(
                 $source,
                 $transitionTarget,
-                ScopeTransitionModeEnum::PARALLEL,
-                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, $changed ? 'changed-request' : $slug),
+                ScopeTransitionModeEnum::Parallel,
+                new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, $changed ? 'changed-request' : $slug),
                 1,
                 $audit,
             )),

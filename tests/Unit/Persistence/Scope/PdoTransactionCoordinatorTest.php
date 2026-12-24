@@ -20,8 +20,7 @@ final class PdoTransactionCoordinatorTest extends TestCase
     public function testOwnedRollbackRequestRequiresAnActiveTransaction(): void
     {
         $pdo = $this->ownedPdo(false);
-        $pdo->expects(self::never())->method('commit');
-        $pdo->expects(self::never())->method('rollBack');
+        $pdo->expects(self::never())->method('exec');
 
         try {
             (new PdoTransactionCoordinator($pdo))->run(static fn() => new PdoTransactionRollback('discarded'));
@@ -35,8 +34,7 @@ final class PdoTransactionCoordinatorTest extends TestCase
     public function testOwnedConfirmedRollbackReturnsTheSameValue(): void
     {
         $pdo = $this->ownedPdo(true);
-        $pdo->expects(self::never())->method('commit');
-        $pdo->expects(self::once())->method('rollBack')->willReturn(true);
+        $pdo->expects(self::once())->method('exec')->with('ROLLBACK AND NO CHAIN NO RELEASE')->willReturn(0);
         $value = new stdClass();
 
         self::assertSame($value, (new PdoTransactionCoordinator($pdo))->run(
@@ -48,9 +46,8 @@ final class PdoTransactionCoordinatorTest extends TestCase
     public function testOwnedRollbackFailureRetainsItsMapping(bool $throws): void
     {
         $pdo = $this->ownedPdo(true);
-        $pdo->expects(self::never())->method('commit');
         $failure = new PDOException('Rollback fault');
-        $rollBack = $pdo->expects(self::once())->method('rollBack');
+        $rollBack = $pdo->expects(self::once())->method('exec')->with('ROLLBACK AND NO CHAIN NO RELEASE');
         if ($throws) {
             $rollBack->willThrowException($failure);
         } else {
@@ -70,8 +67,7 @@ final class PdoTransactionCoordinatorTest extends TestCase
     {
         $failure = new PDOException('State probe fault');
         $pdo = $this->ownedPdo($failure);
-        $pdo->expects(self::never())->method('commit');
-        $pdo->expects(self::never())->method('rollBack');
+        $pdo->expects(self::never())->method('exec');
 
         try {
             (new PdoTransactionCoordinator($pdo))->run(static fn() => new PdoTransactionRollback('discarded'));
@@ -83,11 +79,8 @@ final class PdoTransactionCoordinatorTest extends TestCase
 
     public function testOrdinaryFalseResultIsCommitted(): void
     {
-        $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::once())->method('inTransaction')->willReturn(false);
-        $pdo->expects(self::once())->method('beginTransaction')->willReturn(true);
-        $pdo->expects(self::once())->method('commit')->willReturn(true);
-        $pdo->expects(self::never())->method('rollBack');
+        $pdo = $this->ownedPdo(true);
+        $pdo->expects(self::once())->method('exec')->with('COMMIT AND NO CHAIN NO RELEASE')->willReturn(0);
 
         self::assertSame(false, (new PdoTransactionCoordinator($pdo))->run(static fn(): bool => false));
     }
@@ -96,8 +89,8 @@ final class PdoTransactionCoordinatorTest extends TestCase
     public function testOwnedCallbackFailureRetainsItsPrecedence(bool $activeAtCleanup): void
     {
         $pdo = $this->ownedPdo($activeAtCleanup);
-        $pdo->expects(self::never())->method('commit');
-        $pdo->expects($activeAtCleanup ? self::once() : self::never())->method('rollBack')->willReturn(false);
+        $pdo->expects($activeAtCleanup ? self::once() : self::never())
+            ->method('exec')->with('ROLLBACK AND NO CHAIN NO RELEASE')->willReturn(false);
         $failure = new PDOException('Callback fault');
 
         $this->expectException($activeAtCleanup ? SlugTransactionParticipationException::class : PDOException::class);
@@ -116,10 +109,19 @@ final class PdoTransactionCoordinatorTest extends TestCase
     #[DataProvider('booleanCases')]
     public function testOwnedCommitFailureRetainsItsPrecedence(bool $activeAtCleanup): void
     {
-        $pdo = $this->ownedPdo($activeAtCleanup);
+        $pdo = $this->ownedPdo(true, $activeAtCleanup);
         $failure = new PDOException('Commit fault');
-        $pdo->expects(self::once())->method('commit')->willThrowException($failure);
-        $pdo->expects($activeAtCleanup ? self::once() : self::never())->method('rollBack')->willReturn(false);
+        $commands = $activeAtCleanup ? ['COMMIT AND NO CHAIN NO RELEASE', 'ROLLBACK AND NO CHAIN NO RELEASE'] : ['COMMIT AND NO CHAIN NO RELEASE'];
+        $pdo->expects(self::exactly(count($commands)))->method('exec')->willReturnCallback(
+            static function (string $statement) use (&$commands, $failure): false {
+                self::assertSame(array_shift($commands), $statement);
+                if ($statement === 'COMMIT AND NO CHAIN NO RELEASE') {
+                    throw $failure;
+                }
+
+                return false;
+            },
+        );
 
         try {
             (new PdoTransactionCoordinator($pdo))->run(static fn() => false);
@@ -142,15 +144,18 @@ final class PdoTransactionCoordinatorTest extends TestCase
         yield 'true' => [true];
     }
 
-    private function ownedPdo(bool|PDOException $cleanupState): PDO&MockObject
+    private function ownedPdo(bool|PDOException ...$statesAfterBegin): PDO&MockObject
     {
+        $states = [false];
+        foreach ($statesAfterBegin as $state) {
+            $states[] = $state instanceof PDOException ? $this->throwException($state) : $state;
+        }
+
         $pdo = $this->createMock(PDO::class);
-        $pdo->expects(self::exactly(2))->method('inTransaction')->willReturnOnConsecutiveCalls(
-            false,
-            $cleanupState instanceof PDOException ? $this->throwException($cleanupState) : $cleanupState,
-        );
+        $pdo->expects(self::exactly(count($states)))->method('inTransaction')->willReturnOnConsecutiveCalls(...$states);
         $pdo->expects(self::once())->method('beginTransaction')->willReturn(true);
-        $pdo->expects(self::never())->method('exec');
+        $pdo->expects(self::never())->method('commit');
+        $pdo->expects(self::never())->method('rollBack');
 
         return $pdo;
     }
@@ -323,18 +328,16 @@ final class CommitFailingPdo extends PDO
         return true;
     }
 
-    /** Rejects commit to exercise coordinator error translation and cleanup. */
-    public function commit(): bool
+    /** Rejects commit and records the subsequent rollback attempt. */
+    public function exec(string $statement): int|false
     {
-        return false;
-    }
+        if ($statement !== 'ROLLBACK AND NO CHAIN NO RELEASE') {
+            return false;
+        }
 
-    /** Clears the synthetic transaction and records that rollback was attempted. */
-    public function rollBack(): bool
-    {
         $this->active = false;
         $this->rolledBack = true;
-        return true;
+        return 0;
     }
 }
 

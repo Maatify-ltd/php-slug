@@ -10,7 +10,7 @@ Use `maatify/php-slug` when the package needs slug generation, canonicalization,
 
 ## Requirements
 
-- PHP (Composer): `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. CI verifies PHP 8.4 and 8.5. Composer also admits newer PHP 8 minors within this range. Each newer minor needs its own security and compatibility evidence before it can be listed as supported.
+- PHP (Composer): `^8.4`. CI verifies PHP 8.4, 8.5, and 8.6. Composer also admits later PHP 8 minors within this range. Each later minor needs its own compatibility evidence before it can be listed as supported.
 - `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, and `ext-pdo_mysql`.
 - Built-in profiles require the normalization and transliteration capabilities of `ext-intl`; those capabilities are verified at runtime. No exact ICU or Unicode version is required.
 - The stateless path requires only the production Composer autoload.
@@ -23,14 +23,18 @@ At qualification, `1.0.0-rc.3` is unpublished and `1.0.0-rc.2` is available thro
 Once RC.3 is published to Packagist, install it with:
 
 ```bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-slug:1.0.0-rc.3@RC
 ```
 
-Keep the project's `minimum-stability` set to `stable`. For the RC.2 migration and pagination changes, see [Installation in the README](../../README.md#installation). If you use RC.2, follow its [versioned usage guide](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+Keep the project's `minimum-stability` set to `stable`. For the RC.2 migration, enum case names, and pagination changes, see [Installation in the README](../../README.md#installation). If you use RC.2, follow its [versioned usage guide](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+
+For a project that still requires Persistence RC.2 directly from the checkout trial, follow the [Composer upgrade steps](../../README.md#upgrading-from-the-persistence-rc2-trial).
 
 ## Non-goals / Host Boundaries
 
 The package does not own Host entity persistence, entity existence, authentication, authorization, routing, URL construction, HTTP, SEO, or framework integration. The Host owns and configures the `PDO` connection, passes `ReservedSlugPolicyInterface` and `ClockInterface`, and defines application-specific entity identity and needs.
+
+Mutations call the reservation policy inside their transaction. If the policy queries the same `PDO`, let database errors propagate instead of catching them and returning a decision. After a `SlugTransactionParticipationException` inside your own transaction, roll it back rather than committing it. See the [transaction rules](../../SLUG_PACKAGE_REFERENCE.md#9-persistence-transactions-and-concurrency).
 
 Consumers must not use package tables, repositories, or SQL as a Public API. See the [Package Reference](../../SLUG_PACKAGE_REFERENCE.md) for the complete contract and ownership boundaries.
 

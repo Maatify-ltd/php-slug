@@ -32,11 +32,54 @@ php_runtime() {
     php tools/ci/verify-php-runtime.php "$1"
 }
 
+# Records the resolved shared Persistence release and rejects one outside Stable Major 1.
+record_persistence_resolution() {
+    php -r '
+        $installed = json_decode((string) file_get_contents("vendor/composer/installed.json"), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($installed["packages"] ?? [] as $package) {
+            if (($package["name"] ?? null) !== "maatify/php-persistence") {
+                continue;
+            }
+            $version = (string) ($package["version_normalized"] ?? "");
+            printf(
+                "PERSISTENCE_RESOLVED=%s source=%s dist=%s installation-source=%s\n",
+                $package["version"] ?? "unknown",
+                $package["source"]["reference"] ?? "none",
+                $package["dist"]["reference"] ?? "none",
+                $package["installation-source"] ?? "unknown",
+            );
+            if (preg_match("/\\A1\\.\\d+\\.\\d+\\.\\d+\\z/", $version) !== 1) {
+                fwrite(STDERR, "maatify/php-persistence must resolve to a Stable 1.x release.\n");
+                exit(1);
+            }
+            exit(0);
+        }
+        fwrite(STDERR, "maatify/php-persistence is not installed.\n");
+        exit(1);
+    '
+}
+
+# Resolves against the running PHP. config.platform.php emulates the lowest admitted
+# version and would hide newer compatible dependencies, so an untracked manifest
+# without it drives this resolution. composer.json stays unchanged.
+update_for_actual_platform() (
+    manifest="$(mktemp "$repo_root/composer.actual-platform.XXXXXXXX")"
+    trap 'rm -f -- "$manifest" "$manifest.json" "$manifest.lock"' EXIT
+    php -r '
+        $composer = json_decode((string) file_get_contents("composer.json"), false, flags: JSON_THROW_ON_ERROR);
+        unset($composer->config->platform);
+        file_put_contents($argv[1], json_encode($composer, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    ' "$manifest.json"
+    echo "LATEST_RESOLUTION_PLATFORM=$(php -r 'echo PHP_VERSION;') (config.platform.php unset)"
+    COMPOSER="$manifest.json" composer update --no-interaction --prefer-dist --no-progress
+)
+
 latest_dependencies() {
     require_command composer
     composer_policy
     composer validate --strict
-    composer update --no-interaction --prefer-dist --no-progress
+    update_for_actual_platform
+    record_persistence_resolution
     composer dump-autoload --optimize --strict-psr
     composer check-platform-reqs
     composer check:php-constraint
@@ -47,6 +90,7 @@ lowest_dependencies() {
     composer_policy
     composer validate --strict
     composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
+    record_persistence_resolution
     composer dump-autoload --optimize --strict-psr
     composer check-platform-reqs
     composer check:php-constraint
@@ -76,6 +120,10 @@ syntax() {
     fi
     for file in "${files[@]}"; do
         php -l "$file" >/dev/null
+        if ! grep -qxF 'declare(strict_types=1);' "$file"; then
+            echo "Missing strict types declaration: $file" >&2
+            exit 1
+        fi
     done
     if [[ -f .php-cs-fixer.php ]]; then
         php -l .php-cs-fixer.php >/dev/null
@@ -105,7 +153,7 @@ style() {
         echo 'PHP CS Fixer is unavailable; run a dependency gate first.' >&2
         exit 1
     fi
-    vendor/bin/php-cs-fixer fix --dry-run --diff --allow-risky=yes --sequential --using-cache=no
+    vendor/bin/php-cs-fixer fix --dry-run --diff --sequential --using-cache=no
     php tools/ci/test-per-cs31.php
     php tools/ci/verify-per-cs31.php
 }
@@ -167,6 +215,7 @@ latest_tests() {
 
 lowest_tests() {
     lowest_dependencies
+    phpstan
     test
 }
 
@@ -223,9 +272,9 @@ usage() {
 Usage: tools/ci/run-gate.sh <gate> [arguments...]
 
 Gates:
-  latest-quality   Latest dependency resolution, syntax, PHPStan max, style, audit
+  latest-quality   Latest dependency resolution for the running PHP, syntax, PHPStan max, style, audit
   latest-tests     Latest dependency resolution, then the complete maintained suite
-  lowest-tests     Lowest dependency resolution on PHP 8.4, then the complete maintained suite
+  lowest-tests     Lowest dependency resolution on PHP 8.4, PHPStan max, then the complete maintained suite
   test             Unit, Integration, and System suites
   test-unit        Unit suite only; Docker is not required
   test-integration Integration suite through the canonical Compose lifecycle
@@ -233,8 +282,8 @@ Gates:
   mariadb-snapshot PDO and snapshot regressions on MariaDB through Compose
   syntax           PHP syntax for src/, tests/, tools/, examples/, and PHP tool configuration
   phpstan          PHPStan max using phpstan.neon
-  php-runtime MINOR Verify the actual Stable PHP interpreter and patch floor for MINOR
-  style            Composite PER-CS 3.1 verification (PHP CS Fixer + supplemental verifier)
+  php-runtime MINOR Verify and record the actual Stable PHP interpreter for MINOR
+  style            Formatting check (PHP CS Fixer, non-mutating) and local supplemental rules
   audit            Composer security and abandoned-package audit
   schema           Verify the package-owned schema path exists
   workflow-lint    actionlint for every .github/workflows/*.yml|*.yaml

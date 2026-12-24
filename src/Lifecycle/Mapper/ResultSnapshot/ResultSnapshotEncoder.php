@@ -26,12 +26,12 @@ final class ResultSnapshotEncoder
 
         [$type, $allowed] = match (true) {
             $result instanceof SlugMutationResultDTO => ['mutation', self::mutationOperations()],
-            $result instanceof ScopeTransitionResultDTO => ['transition', [OperationTypeEnum::TRANSITION_SCOPE]],
-            $result instanceof AtomicTransferResultDTO => ['transfer', [OperationTypeEnum::ATOMIC_TRANSFER]],
+            $result instanceof ScopeTransitionResultDTO => ['transition', [OperationTypeEnum::TransitionScope]],
+            $result instanceof AtomicTransferResultDTO => ['transfer', [OperationTypeEnum::AtomicTransfer]],
             default => ['adoption', [
-                OperationTypeEnum::ADOPT_CURRENT,
-                OperationTypeEnum::ADOPT_HISTORICAL,
-                OperationTypeEnum::ADOPT_ALIAS,
+                OperationTypeEnum::AdoptCurrent,
+                OperationTypeEnum::AdoptHistorical,
+                OperationTypeEnum::AdoptAlias,
             ]],
         };
 
@@ -64,19 +64,19 @@ final class ResultSnapshotEncoder
     private static function mutationOperations(): array
     {
         return [
-            OperationTypeEnum::ASSIGN_EXACT,
-            OperationTypeEnum::ASSIGN_GENERATED,
-            OperationTypeEnum::CHANGE_EXACT,
-            OperationTypeEnum::CHANGE_GENERATED,
-            OperationTypeEnum::RESTORE_HISTORICAL,
-            OperationTypeEnum::DEACTIVATE,
-            OperationTypeEnum::REACTIVATE,
-            OperationTypeEnum::RELEASE_CLAIM,
-            OperationTypeEnum::RELEASE_ALL,
-            OperationTypeEnum::ADD_ALIAS,
-            OperationTypeEnum::RETIRE_ALIAS,
-            OperationTypeEnum::REACTIVATE_ALIAS,
-            OperationTypeEnum::PROMOTE_ALIAS,
+            OperationTypeEnum::AssignExact,
+            OperationTypeEnum::AssignGenerated,
+            OperationTypeEnum::ChangeExact,
+            OperationTypeEnum::ChangeGenerated,
+            OperationTypeEnum::RestoreHistorical,
+            OperationTypeEnum::Deactivate,
+            OperationTypeEnum::Reactivate,
+            OperationTypeEnum::ReleaseClaim,
+            OperationTypeEnum::ReleaseAll,
+            OperationTypeEnum::AddAlias,
+            OperationTypeEnum::RetireAlias,
+            OperationTypeEnum::ReactivateAlias,
+            OperationTypeEnum::PromoteAlias,
         ];
     }
 

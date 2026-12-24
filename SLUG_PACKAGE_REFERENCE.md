@@ -55,13 +55,13 @@ The package has no Host foreign keys, Host table joins, or Host repository depen
 
 ## 3. Supported State and Installation
 
-Once RC.3 is published through Packagist, install the exact versions with:
+Once RC.3 is published through Packagist, install the exact Slug version with:
 
 ```bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-slug:1.0.0-rc.3@RC
 ```
 
-The two explicit `@RC` allowances let the project keep `minimum-stability` set to `stable`. The examples below describe RC.3. For RC.2, see its [tagged Composer manifest](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/composer.json).
+The explicit `@RC` allowance applies to Slug. Keep `minimum-stability` set to `stable` so Composer resolves the compatible Stable Persistence dependency declared by Slug. The examples below describe RC.3. For RC.2, see its [tagged Composer manifest](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/composer.json).
 
 The Runtime provides implemented examples. The current stateless construction path is:
 
@@ -97,6 +97,8 @@ Dependency:
 
 `Lifecycle → Canonicalization`
 
+One public type crosses the other way: Canonicalization results use `InputFormCanonicalityEnum`, which is published in the Lifecycle namespace.
+
 Package-wide responsibilities:
 
 - Exception
@@ -111,17 +113,17 @@ The following requirements are implemented in the repository:
 
 | Requirement | Value |
 |---|---|
-| PHP (Composer) | `>=8.4.27 <8.5.0 \|\| >=8.5.12 <9.0.0` |
-| PHP (CI matrix) | PHP 8.4 and 8.5 |
+| PHP (Composer) | `^8.4` |
+| PHP (CI matrix) | PHP 8.4, 8.5, and 8.6 |
 | Extensions | `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
 | Runtime compatibility | `ext-intl` capability and observable-behavior probes; no exact ICU or Unicode-data version pin |
 | Database adapter | PDO MySQL with MySQL-compatible semantics |
 | MySQL | Server `8.0.36` as the CI reproducibility target |
 | MariaDB | Server `12.3.2` for focused PDO and snapshot verification, with the session requirement in [§9](#9-persistence-transactions-and-concurrency) |
-| Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence 1.0.0-rc.2` (temporary RC dependency) |
-| Evidence tools | `phpstan/phpstan ^2.1`, `phpunit/phpunit ^11.5`, `friendsofphp/php-cs-fixer ^3.94` in `require-dev` |
+| Runtime packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence ^1.0` |
+| Evidence tools | `phpstan/phpstan ^2.4.1`, `phpunit/phpunit ^11.5`, `friendsofphp/php-cs-fixer ^3.94` in `require-dev` |
 
-Newer PHP 8 minors admitted by Composer require minor-specific security and compatibility evidence before they can be listed as supported.
+Newer PHP 8 minors admitted by Composer require minor-specific compatibility evidence before they can be listed as supported.
 
 The implementation uses `ext-intl` for NFC and ICU lowercasing or transliteration and uses `ext-mbstring` for code-point length and truncation. Built-in runtime admission verifies the required normalization and transliteration behavior and fails closed with `SlugRuntimeCompatibilityException` when a capability is unavailable or incompatible. ICU and Unicode versions are diagnostics only, not consumer support boundaries.
 
@@ -169,7 +171,7 @@ Custom profiles own their canonical grammar. Generated allocation preserves a va
 
 Persisted claim identity follows Registry collation equality, including when a custom profile permits byte-distinct representations that compare equal in the database. Lifecycle operations identify an existing claim by its locked Registry ID and retain its stored slug bytes in results, history, and replay; they do not trim or rewrite the profile's representation. Same-Binding role rules and no-op behavior apply to that identity, while a database-equivalent transfer replacement cannot reuse the claim being moved. Request fingerprints retain their existing input semantics; matching an existing claim does not rewrite fingerprint inputs.
 
-`namespace` matches `^[a-z][a-z0-9-]{0,62}$`. `localeKey`, `contextKey`, `entityType`, and `entityKey` are opaque, valid UTF-8, and exact, without trimming, normalization, or case folding. A `null` locale or context is the exact empty dimension only; it is not a wildcard or fallback. `profileKey` is immutable Scope configuration and is not a uniqueness dimension.
+`namespace` matches `^[a-z][a-z0-9-]{0,62}$`. The package does not interpret `localeKey`, `contextKey`, `entityType`, or `entityKey`, and compares them exactly, without trimming, normalization, or case folding. Each value must be non-empty valid UTF-8 without `/`, `\`, or control and format characters, and must not start or end with ASCII whitespace or a no-break space. `entityType` allows up to 63 Unicode code points and the others allow up to 191. A value outside these rules raises `SlugInvalidArgumentException`. A PHP class name such as `App\Models\Post` is therefore not a valid `entityType`; use a short stable name such as `post`. The same rules, with a limit of 191, apply to `actorKey`, `correlationKey`, and `idempotencyKey` in `AuditContextDTO`. `reason` allows up to 500 code points, including slashes and boundary spaces. A `null` locale or context is the exact empty dimension only; it is not a wildcard or fallback. `profileKey` is immutable Scope configuration and is not a uniqueness dimension.
 
 ## 6. Public API Inventory
 
@@ -333,6 +335,8 @@ BindingStateResultDTO, ScopeTransitionResultDTO,
 AtomicTransferResultDTO, AdoptionResultDTO
 ```
 
+Every public enum is string-backed. Each case name is the PascalCase form of its backing value; for example, `BindingStatusEnum::Active` has the value `'ACTIVE'` and `RegistryRoleEnum::CurrentCanonical` has the value `'CURRENT_CANONICAL'`. Persist, transmit, and compare enum values with `->value`, `from()`, or `tryFrom()`. Case names changed in `1.0.0-rc.3`; the [CHANGELOG](CHANGELOG.md) records the migration from `1.0.0-rc.2`.
+
 Locked enum values are:
 
 ```text
@@ -438,19 +442,29 @@ The persisted path uses direct PDO inside package infrastructure only:
 - The Host keeps `character_set_client` and `character_set_connection` on `utf8mb4`. Use `utf8mb4` or `NULL` for `character_set_results` so result data is not converted to a narrower charset. The package checks these settings on the active PDO session. Timestamps come from `ClockInterface` as UTC `DATETIME(6)`. Database defaults are not a behavioral source.
 - MySQL and compatible MariaDB sessions use the same PDO adapter and schema. On MariaDB servers that expose `innodb_snapshot_isolation`, lifecycle writes require `OFF` on the injected PDO before beginning a Host write transaction. Non-locking reads work with either setting. The package leaves session settings under Host control.
 - There is no ORM, external query builder, or SQLite or PostgreSQL fallback.
-- Public query verification uses only connection/schema metadata reads; SELECT-only accounts and Host READ ONLY transactions are supported. It does not prove write privileges or execute DML/transaction probes. Valid persisted lookups, including `resolve()`, require the completed Schema 003 projection. Before the first mutation the package verifies the required column definitions, index keys and foreign-key topology, then verifies transaction/savepoint and write capabilities with rollback-protected probes, including actual rejection of prohibited inserts. Additional columns in package tables must allow inserts that omit them. A compatible default expression can supply an omitted value. Mutation calls require `foreign_key_checks=ON` on the Host PDO session. The package checks the current setting without changing it.
-- Keep `autocommit=ON` when calling persisted operations without an active Host transaction. A session with `autocommit=OFF` requires an active Host transaction before calling Slug. Otherwise the package raises `SlugRuntimeCompatibilityException` before accessing Slug tables. For mutations without an outer transaction, the package owns the transaction. The Host controls commit and rollback of any transaction it opened.
+- Public query verification uses only connection/schema metadata reads; SELECT-only accounts and Host READ ONLY transactions are supported. It does not prove write privileges or execute DML/transaction probes. Valid persisted lookups, including `resolve()`, require the completed Schema 003 projection. Before the first mutation the package verifies the required column definitions, index keys and foreign-key topology, then verifies transaction and savepoint support. When the package owns the transaction, it also runs write probes in a separate transaction that it rolls back, including actual rejection of a duplicate and of a missing parent. Inside a Host transaction it proves only duplicate rejection, against the permanent Schema 003 marker, because InnoDB would keep the locks of rolled-back inserts until the Host transaction ends. That check holds a shared lock on the marker row, which does not block other mutations. A savepoint protects it: if the server accepts the row, or any error follows the write, the package discards the row before reporting the failure, so the Host cannot commit it. Foreign-key enforcement then rests on the verified topology and the session setting. The full probes run at the first mutation in a package-owned transaction. Additional columns in package tables must allow inserts that omit them. A compatible default expression can supply an omitted value. Mutation calls require `foreign_key_checks=ON` on the Host PDO session. The package checks the current setting without changing it.
+- Keep `autocommit=ON` when calling persisted operations without an active Host transaction. A session with `autocommit=OFF` requires an active Host transaction before calling Slug. Otherwise the package raises `SlugRuntimeCompatibilityException` before accessing Slug tables. For mutations without an outer transaction, the package owns the transaction. Slug explicitly ends its own MySQL/MariaDB transactions without chaining or releasing the session, including transactions it starts for capability probes. Slug leaves `completion_type` unchanged. The Host controls commit and rollback of any transaction it opened.
 - Schema and write capability checks apply to the database selected on the Host PDO session. Selecting another database invalidates both checks. The next persisted call verifies the selected database, and its first mutation verifies write capabilities before acquiring lifecycle row locks. The Host selects the database between calls.
 - Nested participation uses a savepoint when the capability is supported; otherwise execution fails before mutation with `SlugTransactionParticipationException`.
-- Unique database constraints are the final claim authority. A duplicate is converted semantically only for MySQL `errorInfo[1] === 1062` with known constraint context; other infrastructure throwables are rethrown, retaining `previous` when wrapping.
-- First-create races on Binding and Scope are reread under lock in the defined paths. There is no savepoint for an attempted `INSERT` and no automatic deadlock retry.
+- Unique database constraints are the final claim authority. A duplicate is converted semantically only when the driver error number in `errorInfo[1]` is `1062`, as an integer or numeric string, and the complete message in `errorInfo[2]` has the structure of a known MySQL or MariaDB duplicate-key message whose key position holds the expected unique key. When the server qualifies the key with a table name, it must be the package table that owns the key. Text inside the duplicated value is not used. The recognized messages are the built-in translations found in server sources examined between MySQL 8.0.16 and 9.5.0 and between MariaDB 10.6.0 and 12.3.2: Chinese, Czech, Danish, Dutch, English, Estonian, French, Georgian, German, Greek, Hungarian, Italian, Japanese, Korean, Norwegian, Norwegian Nynorsk, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Spanish, Swahili, Swedish, and Ukrainian. Server languages without a translation use English. Some MariaDB versions, including 11.4.14, print the duplicated value in place of the key name in Swahili, so that message is not recognized. When a session reports an unrecognized message, the first mutation fails the write-capability check with `SlugRuntimeCompatibilityException`. The package never changes `lc_messages`. Any other error, including a duplicate on another key or table, propagates unchanged; other infrastructure throwables are rethrown, retaining `previous` when wrapping.
+- First-create races on Binding and Scope are reread under lock in the defined paths. The package does not retry after a deadlock.
+- Idempotency lookups and Binding creation do not take locking reads of missing keys. A matching request whose first execution is hidden by an older Host snapshot still replays the stored result.
+- Every replay verifies the operation's complete current participant set with a locking read, including rows hidden by an older Host snapshot. This verification does not write to the stored participants.
+- **Accepted limit on MySQL and MariaDB:** Under `REPEATABLE READ`, a replay of the newest operation with an idempotency key inside a Host transaction can block new mutations with an idempotency key in other Scopes. The age of the Host snapshot does not matter. The verification locks the end of the participant index, where new operations are inserted. The wait lasts until the Host transaction ends or `innodb_lock_wait_timeout` expires. A replay of an older operation does not cause this wait. Other isolation levels have not been measured. See [DEC-021](https://github.com/Maatify-ltd/php-slug/blob/main/docs/decisions/DEC-021_NEWEST_OPERATION_REPLAY_WAIT.md).
+- **Additional accepted limit on MySQL:** A replay in a Host transaction can also block other Scopes when the transaction's snapshot is older than the first execution and that execution either created the Binding or changed nothing. MySQL keeps the locks of the discarded duplicate insert. If the first execution created the Binding, mutations that create Bindings in other Scopes can wait. If it changed nothing, new mutations with an idempotency key can wait. The wait lasts until the Host transaction ends or `innodb_lock_wait_timeout` expires. The replay result stays correct and adds no rows. The maintained MariaDB tests do not show this additional wait. See [DEC-020](https://github.com/Maatify-ltd/php-slug/blob/main/docs/decisions/DEC-020_MYSQL_STALE_REPLAY_WAIT.md).
 - `revision` protects same-Binding CAS, and multi-row lifecycle and History mutations are atomic. Lock ordering in transfer and transition is part of the execution contract.
 
-Gap-sensitive Registry current reads for lifecycle mutations use an internal InnoDB projection with per-Scope and per-Binding lock boundaries. The package initializes new partitions when first needed and maintains the projection in the Registry write transaction on the Host PDO. Registry uniqueness remains authoritative. The lock boundaries cover these targeted reads. Requests for shared keys can still contend. First assignments in two different Scopes can also contend if neither Scope has lock anchors yet. The second assignment can wait for the Host transaction holding the first assignment to release its locks. During `purgeBinding()`, InnoDB's `fk_registry_binding_scope` check can take a gap lock on the underlying Registry index and contend with writes in another Scope, even when the Registry is empty.
+Gap-sensitive Registry current reads for lifecycle mutations use an internal InnoDB projection with per-Scope and per-Binding lock boundaries. The package initializes new partitions when first needed and maintains the projection in the Registry write transaction on the Host PDO. Registry uniqueness remains authoritative. The lock boundaries cover these targeted reads. Requests for shared keys can still contend. First assignments in two different Scopes can also contend if neither Scope has lock anchors yet. The second assignment can wait for the Host transaction holding the first assignment to release its locks. Under `REPEATABLE READ`, several first assignments in new Scopes at the same time can also end in a deadlock (`1213`), even when the package owns each transaction. The deadlock arrives as the original `PDOException`, or as the `previous` of a `SlugTransactionParticipationException` when it also removed a package savepoint. The Host decides whether to repeat the whole unit of work. Creating the Scopes in advance with `ensureScope()` makes these deadlocks less likely but does not prevent them. A Scope keeps its lock anchors after its first assignment. After a mutation fails inside a Host transaction, InnoDB can keep the locks of its discarded writes until that transaction ends, so roll back promptly. During `purgeBinding()`, InnoDB's `fk_registry_binding_scope` check can take a gap lock on the underlying Registry index and contend with writes in another Scope, even when the Registry is empty.
 
 On failure or invariant violation, the operation uses its transaction or savepoint to discard partial mutation, uncommitted History, and uncommitted operations. The original throwable is rethrown unless a documented exception mapping applies.
 
-When the package owns the transaction and an internal callback returns a `PdoTransactionRollback` request, the coordinator returns the carried value only after PDO reports an active transaction and `rollBack() === true`. This confirms rollback of the active transaction seen by PDO. Callbacks and Host collaborators must leave transaction control to its owner, including avoiding statements that implicitly end the transaction. Ending or replacing the transaction inside a callback is outside the supported contract. See [the exception contract](#12-exception-contract) for an unconfirmed rollback.
+When the package owns the transaction and an internal callback returns a `PdoTransactionRollback` request, the coordinator returns the carried value only after PDO reports an active transaction and the server acknowledges the rollback command. This confirms rollback of the active transaction seen by PDO. Callbacks and Host collaborators must leave transaction control to its owner, including avoiding statements that implicitly end the transaction. Ending or replacing the transaction inside a callback is outside the supported contract. See [the exception contract](#12-exception-contract) for an unconfirmed rollback.
+
+The server can also end the transaction by itself, for example when it chooses the connection as a deadlock victim. Each mutation calls `ReservedSlugPolicyInterface` inside a guard savepoint, whether the package or the Host owns the transaction. If the savepoint no longer exists after the call, the mutation stops with `SlugTransactionParticipationException` before any further package write, even when the policy swallowed the error. Advisory availability checks call the policy directly without a savepoint.
+
+A policy may run queries on the injected PDO. It must let database errors propagate and close its results before returning. The guard covers only the reservation policy. `ClockInterface` and custom profiles also run inside mutations and must not use this connection.
+
+After any `SlugTransactionParticipationException` in a Host transaction, roll back that transaction and repeat the whole unit of work if needed. Do not commit it. When the server has already ended the transaction, earlier Host writes are lost, but `PDO::inTransaction()` and `PDO::commit()` can still return `true`.
 
 ## 10. Management, Resolution, and Pagination
 
@@ -484,6 +498,13 @@ maxPerPage = 100
 | `listAliases`, `inspectRegistry`, `searchScopes`, `searchBindings`, `searchRegistry` | `id ASC` | `id ASC` |
 
 There are no local pagination DTOs, enums, or paginator, and the Host does not interpret these contracts through generic filters or an Admin UI.
+
+### Pagination upgrade
+
+- From published Slug RC.2, replace imports of the legacy `Maatify\Persistence\Pdo\Pagination\PageRequest` and `PageResult` with the request and result types above. Update consumer type hints and implementations of `SlugManagementQueryInterface` to match. The pagination response still uses `data` and `pagination` keys.
+- From a checkout that used `maatify/php-persistence 1.0.0-rc.2`, sort-direction aliases `ASC` and `DESC` still work and their backing values stay uppercase. The case names now use `Asc` and `Desc`. Decode native serialized enum values from Persistence RC.2 before upgrading or rebuild affected caches. When constructing Persistence result DTOs directly, use canonical sort keys without trailing newlines. See the [Persistence 1.0.0 upgrade notes](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0).
+
+If the former checkout trial left a direct `maatify/php-persistence:1.0.0-rc.2@RC` requirement in your application, follow the [Composer upgrade steps](README.md#upgrading-from-the-persistence-rc2-trial). Stage the removal or the Stable replacement of the root requirement before updating Slug and its dependencies together. The revised lock file should resolve Persistence to a Stable 1.x release.
 
 ### 10.1 Operational Read / Reporting
 
@@ -596,7 +617,7 @@ Built-in keys cannot be replaced, and duplicate registration is rejected. Persis
 
 #### Reserved policy
 
-`ReservedSlugPolicyInterface` is a Host-owned extension point. The Host owns its reserved vocabulary and policy, while the Package invokes it through the Public contract during lifecycle operations. The Package must not be documented as owning Host-specific reservation data.
+`ReservedSlugPolicyInterface` is a Host-owned extension point. The Host owns its reserved vocabulary and policy, while the Package invokes it through the Public contract during lifecycle operations. The Package must not be documented as owning Host-specific reservation data. A policy that queries the injected PDO must follow the [transaction rules for Host callbacks](#9-persistence-transactions-and-concurrency).
 
 #### Extension boundaries
 
@@ -768,9 +789,9 @@ SlugPurgeNotPermittedException, SlugTransactionParticipationException,
 SlugUnsupportedDriverException, SlugPersistenceInvariantException
 ```
 
-The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to MySQL `1062` with constraint context. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged.
+The package uses the published hierarchy from `maatify/exceptions ^1.0`. It does not convert every SQLSTATE `23xxx` into a conflict; duplicate conversion is limited to driver error `1062` on the expected unique key, as described in the claim rules above. When a callback throws, the coordinator rethrows the original throwable if transaction cleanup does not raise a failure. A cleanup failure is reported as `SlugTransactionParticipationException` with the original throwable as `previous`. If the transaction ends during a reservation policy call, the failure is `SlugTransactionParticipationException` with the message `Unable to confirm the transaction after a Host callback.`. In a Host transaction it arrives as the `previous` of the cleanup failure. An exception thrown by the policy itself follows the callback rule above. Management pagination uses the shared paginator’s exception types under `Maatify\PhpPersistence\Pagination\Exception`. PDO and row-mapping exceptions outside the documented mappings propagate unchanged. This includes a lock wait timeout (`1205`) or deadlock (`1213`) during capability verification, which says nothing about the installed schema, and a PDO failure while the package reads the Claims of a Binding, which says nothing about the stored row. The package does not retry. The one exception is unconfirmed cleanup: if the package cannot roll back its own probe transaction, or cannot release or roll back the probe savepoint in a Host transaction, it raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the schema capability probe.` and the probe failure as `previous`. After a deadlock the server has already ended the whole transaction, including earlier Host writes, so a Host must roll back and repeat its unit of work.
 
-For an [owned rollback request](#9-persistence-transactions-and-concurrency), if `PDO::inTransaction()` returns `false` before rollback, the coordinator raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the package-owned transaction.` and `previous === null`. This reports an unconfirmed outcome. The state reading establishes neither rollback nor commit and gives the Host no assurance that the connection was cleaned up or can be reused. The package performs no automatic retry. A throwable from the state check propagates unchanged. If `rollBack()` returns `false` or throws a PDO exception, the coordinator reports `Unable to roll back the package transaction.`, retaining the PDO exception as `previous` when present.
+For an [owned rollback request](#9-persistence-transactions-and-concurrency), if `PDO::inTransaction()` returns `false` before rollback, the coordinator raises `SlugTransactionParticipationException` with the message `Unable to confirm rollback of the package-owned transaction.` and `previous === null`. This reports an unconfirmed outcome. The state reading establishes neither rollback nor commit and gives the Host no assurance that the connection was cleaned up or can be reused. The package performs no automatic retry. A throwable from the state check propagates unchanged. If the rollback command returns `false` or throws a PDO exception, the coordinator reports `Unable to roll back the package transaction.`, retaining the PDO exception as `previous` when present.
 
 Persisted queries, including `resolve()` when it consults persisted state, and lifecycle mutations throw `SlugRuntimeCompatibilityException` during schema verification if the Schema 003 projection table or backfill marker is missing, the partition index is unusable, or the projection slug column uses a collation other than `utf8mb4_bin`. For mutations, this verification precedes the Scope lock.
 

@@ -52,6 +52,7 @@ for ($run = 1; $run <= 2; $run++) {
 
         dropPackageSchema($database);
         assertNoPackageTables($database);
+        verifyComposerUpgrade($consumerRoot . '/upgrade', $packageRoot, $environment, keepDirectDependency: $run === 2);
         echo sprintf("CONSUMER_HARNESS_RUN=%d PASS\n", $run);
     } finally {
         try {
@@ -66,7 +67,7 @@ for ($run = 1; $run <= 2; $run++) {
     }
 }
 
-echo "CONSUMER_HARNESS PASS (2 clean consumer and database runs)\n";
+echo "CONSUMER_HARNESS PASS (2 clean consumer and database runs, 2 Composer upgrade paths)\n";
 
 /** @return array{SLUG_TEST_DB_HOST: string, SLUG_TEST_DB_PORT: string, SLUG_TEST_DB_NAME: string, SLUG_TEST_DB_USER: string, SLUG_TEST_DB_PASSWORD: string} */
 function databaseConfiguration(): array
@@ -141,23 +142,23 @@ function assertNoPackageTables(PDO $pdo): void
     }
 }
 
-/** Writes the temporary consumer's path-based Composer manifest. */
-function writeConsumerComposerJson(string $consumerRoot, string $packageRoot): void
+/** Writes a fresh consumer manifest or a fixture representing the former checkout trial. */
+function writeConsumerComposerJson(string $consumerRoot, string $packageRoot, bool $upgrade = false): void
 {
+    $candidateVersion = $upgrade ? '1.0.0-rc.3' : 'dev-slug-consumer';
     $composer = [
         'name' => 'maatify/php-slug-consumer-harness',
         'description' => 'Temporary external consumer used by the php-slug verification harness.',
         'repositories' => [[
             'type' => 'path',
             'url' => $packageRoot,
-            'canonical' => true,
+            'canonical' => ! $upgrade,
             'options' => [
                 'symlink' => false,
-                'versions' => ['maatify/php-slug' => 'dev-slug-consumer'],
+                'versions' => ['maatify/php-slug' => $candidateVersion],
             ],
         ]],
         'require' => [
-            'maatify/php-persistence' => '1.0.0-rc.2@RC',
             'maatify/php-slug' => 'dev-slug-consumer@dev',
         ],
         'minimum-stability' => 'stable',
@@ -167,38 +168,161 @@ function writeConsumerComposerJson(string $consumerRoot, string $packageRoot): v
             'sort-packages' => true,
         ],
     ];
+    if ($upgrade) {
+        // The former checkout was never published. Model its dependency declaration in Composer.
+        $composer['repositories'][] = [
+            'type' => 'package',
+            'package' => [
+                'name' => 'maatify/php-slug',
+                'version' => 'dev-persistence-trial',
+                'type' => 'metapackage',
+                'require' => ['maatify/php-persistence' => '>=1.0.0-rc.2 <=1.0.0-rc.2'],
+            ],
+        ];
+        $composer['require'] = [
+            'maatify/php-slug' => 'dev-persistence-trial@dev',
+            'maatify/php-persistence' => '1.0.0-rc.2@RC',
+        ];
+    }
     writeFile($consumerRoot . '/composer.json', json_encode($composer, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
+}
+
+/**
+ * Runs the documented Composer upgrade in one installed consumer project.
+ *
+ * @param array<string, string> $environment
+ */
+function verifyComposerUpgrade(string $consumerRoot, string $packageRoot, array $environment, bool $keepDirectDependency): void
+{
+    mkdirOrFail($consumerRoot);
+    writeConsumerComposerJson($consumerRoot, $packageRoot, upgrade: true);
+    runProcess(
+        ['composer', 'update', '--no-interaction', '--prefer-dist', '--no-progress'],
+        $consumerRoot,
+        $environment,
+        'Install the former checkout trial',
+    );
+    assertInstalledTrial($consumerRoot, 'dev-persistence-trial');
+
+    $upgrade = [
+        'composer', 'require', 'maatify/php-slug:1.0.0-rc.3@RC', '--with-all-dependencies',
+        '--no-interaction', '--prefer-dist', '--no-progress',
+    ];
+    runProcess($upgrade, $consumerRoot, $environment, 'Upgrade Slug with the old root constraint');
+    assertInstalledTrial($consumerRoot, '1.0.0-rc.3');
+    echo "CONSUMER_UPGRADE_STALE_ROOT=1.0.0-rc.2 OBSERVED\n";
+
+    $mode = $keepDirectDependency ? 'direct' : 'transitive';
+    $prepare = $keepDirectDependency
+        ? ['composer', 'require', 'maatify/php-persistence:^1.0', '--no-update', '--no-interaction']
+        : ['composer', 'remove', 'maatify/php-persistence', '--no-update', '--no-interaction'];
+    runProcess($prepare, $consumerRoot, $environment, 'Prepare the root dependency for Stable');
+    runProcess($upgrade, $consumerRoot, $environment, 'Apply the documented Slug upgrade');
+    assertPersistenceInstallation($consumerRoot);
+
+    $installed = consumerPackages($consumerRoot)['maatify/php-persistence'] ?? null;
+    $locked = consumerPackages($consumerRoot, 'composer.lock')['maatify/php-persistence'] ?? null;
+    if (! is_array($installed)
+        || ! is_array($locked)
+        || ! is_array($installed['dist'] ?? null)
+        || ! is_array($locked['dist'] ?? null)
+        || ($locked['version'] ?? null) !== ($installed['version'] ?? null)
+        || ($locked['dist']['reference'] ?? null) !== ($installed['dist']['reference'] ?? null)) {
+        throw new RuntimeException('The consumer lock must identify the installed Stable Persistence distribution.');
+    }
+
+    $manifest = readConsumerJson($consumerRoot . '/composer.json');
+    $expected = $keepDirectDependency ? '^1.0' : null;
+    if (($manifest['minimum-stability'] ?? null) !== 'stable'
+        || ! is_array($manifest['require'] ?? null)
+        || ($manifest['require']['maatify/php-persistence'] ?? null) !== $expected) {
+        throw new RuntimeException('The upgraded project must retain stable minimum stability and the intended root requirement.');
+    }
+    echo sprintf("CONSUMER_UPGRADE_MODE=%s PASS\n", $mode);
+}
+
+/** Verifies that the trial dependency is installed while the old root requirement is still present. */
+function assertInstalledTrial(string $consumerRoot, string $slugVersion): void
+{
+    $packages = consumerPackages($consumerRoot);
+    $slug = $packages['maatify/php-slug'] ?? null;
+    $persistence = $packages['maatify/php-persistence'] ?? null;
+    if (! is_file($consumerRoot . '/composer.lock')
+        || ! is_array($slug)
+        || ($slug['version'] ?? null) !== $slugVersion
+        || ! is_array($persistence)
+        || ($persistence['version_normalized'] ?? null) !== '1.0.0.0-RC2') {
+        throw new RuntimeException(sprintf('Expected Slug %s with Persistence RC.2 installed and locked.', $slugVersion));
+    }
+}
+
+/** @return array<array-key, mixed> */
+function readConsumerJson(string $path): array
+{
+    $contents = file_get_contents($path);
+    if ($contents === false) {
+        throw new RuntimeException(sprintf('Unable to read consumer Composer data from %s.', basename($path)));
+    }
+    $data = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
+    if (! is_array($data) || array_is_list($data)) {
+        throw new RuntimeException(sprintf('Invalid consumer Composer data in %s.', basename($path)));
+    }
+
+    return $data;
+}
+
+/** @return array<array-key, mixed> */
+function consumerPackages(string $consumerRoot, string $metadataPath = 'vendor/composer/installed.json'): array
+{
+    $metadata = readConsumerJson($consumerRoot . '/' . $metadataPath);
+    if (! is_array($metadata['packages'] ?? null)) {
+        throw new RuntimeException(sprintf('Invalid package metadata in %s.', $metadataPath));
+    }
+
+    return array_column($metadata['packages'], null, 'name');
 }
 
 /** Checks the exact published dependency installed in the external project. */
 function assertPersistenceInstallation(string $consumerRoot): void
 {
-    $contents = file_get_contents($consumerRoot . '/vendor/composer/installed.json');
-    if ($contents === false) {
-        throw new RuntimeException('Composer installation metadata is unavailable in the consumer.');
-    }
-    $installed = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
-    if (! is_array($installed) || ! is_array($installed['packages'] ?? null)) {
-        throw new RuntimeException('Composer installation metadata is invalid in the consumer.');
-    }
-    $packages = array_column($installed['packages'], null, 'name');
+    $packages = consumerPackages($consumerRoot);
     $persistence = $packages['maatify/php-persistence'] ?? null;
-    $reference = '71dc61548e48fd053376db69149a00bc87069b70';
+    if (isset($packages['maatify/persistence']) || ! is_array($persistence)) {
+        throw new RuntimeException('The consumer must install maatify/php-persistence without the legacy package.');
+    }
+
+    $version = $persistence['version'] ?? null;
     if (
-        isset($packages['maatify/persistence'])
-        || ! is_array($persistence)
-        || ! is_array($persistence['source'] ?? null)
-        || ! is_array($persistence['dist'] ?? null)
-        || ($persistence['version_normalized'] ?? null) !== '1.0.0.0-RC2'
-        || ($persistence['source']['reference'] ?? null) !== $reference
-        || ($persistence['dist']['reference'] ?? null) !== $reference
-        || ($persistence['dist']['type'] ?? null) !== 'zip'
-        || ($persistence['dist']['url'] ?? null) !== 'https://api.github.com/repos/Maatify-ltd/php-persistence/zipball/' . $reference
+        ! is_string($version)
+        || preg_match('/\Av?(1\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z/', $version, $matches) !== 1
+        || ($persistence['version_normalized'] ?? null) !== $matches[1] . '.0'
+    ) {
+        throw new RuntimeException('The consumer must resolve a stable release of maatify/php-persistence within Major 1.');
+    }
+
+    $source = $persistence['source'] ?? null;
+    $dist = $persistence['dist'] ?? null;
+    if (! is_array($source) || ! is_array($dist)) {
+        throw new RuntimeException('Composer did not report both the Persistence source and dist metadata.');
+    }
+    $reference = $source['reference'] ?? null;
+    if (
+        ! is_string($reference)
+        || preg_match('/\A[0-9a-f]{40}\z/', $reference) !== 1
+        || ($source['type'] ?? null) !== 'git'
+        || ($source['url'] ?? null) !== 'https://github.com/Maatify-ltd/php-persistence.git'
+        || ($dist['reference'] ?? null) !== $reference
+        || ($dist['type'] ?? null) !== 'zip'
+        || ($dist['url'] ?? null) !== 'https://api.github.com/repos/Maatify-ltd/php-persistence/zipball/' . $reference
         || ($persistence['installation-source'] ?? null) !== 'dist'
     ) {
-        throw new RuntimeException('The consumer must install the pinned php-persistence RC from dist without the legacy package.');
+        throw new RuntimeException('The consumer must install the official Persistence zip dist matching the resolved source reference.');
     }
-    echo "CONSUMER_PERSISTENCE_DIST=1.0.0-rc.2@71dc615 PASS\n";
+    if ($matches[1] === '1.0.0' && $reference !== 'c6aeab8863aa34a43387d0698c42e50841cfa263') {
+        throw new RuntimeException('The resolved Persistence 1.0.0 does not match the qualified release reference.');
+    }
+
+    echo sprintf("CONSUMER_PERSISTENCE_DIST=%s@%s PASS\n", $version, $reference);
 }
 
 /** Writes the standalone consumer workflow executed against the installed package. */
@@ -294,7 +418,7 @@ try {
 
     $lookup = $text->canonicalizeLookup($profileKey, 'CONSUMER-PAGE');
     expect($lookup instanceof LookupCanonicalizationDTO, 'Lookup canonicalization did not return the public LookupCanonicalizationDTO.');
-    expect($lookup->canonicality === InputFormCanonicalityEnum::NON_CANONICAL, 'Lookup canonicalization did not classify non-canonical input.');
+    expect($lookup->canonicality === InputFormCanonicalityEnum::NonCanonical, 'Lookup canonicalization did not classify non-canonical input.');
 
     foreach (["J\u{030C}" => "\u{01F0}", "\u{03AA}\u{0301}" => "\u{0390}"] as $source => $expected) {
         $unicodeKey = new SlugProfileKey('unicode-v1');
@@ -317,7 +441,7 @@ try {
     expect(! $assigned->replayed, 'The clean assignment unexpectedly replayed.');
     expect($assigned->after->state->currentSlug?->value === 'consumer-page', 'Assignment did not persist the canonical current slug.');
     expect($assigned->after->state->revision === 1, 'Assignment did not produce revision 1.');
-    expect($assigned->changeType === ChangeTypeEnum::ASSIGNED, 'Assignment returned an unexpected change type.');
+    expect($assigned->changeType === ChangeTypeEnum::Assigned, 'Assignment returned an unexpected change type.');
 
     $changed = $engine->changeExact(new ChangeExactCommand(
         $identity,
@@ -329,12 +453,12 @@ try {
     expect($changed->after->state->currentSlug?->value === 'updated-page', 'Change did not persist the new canonical current slug.');
     expect($changed->previousSlug?->value === 'consumer-page', 'Change did not expose the previous slug.');
     expect($changed->after->state->revision === 2, 'Change did not produce revision 2.');
-    expect($changed->changeType === ChangeTypeEnum::CHANGED, 'Change returned an unexpected change type.');
+    expect($changed->changeType === ChangeTypeEnum::Changed, 'Change returned an unexpected change type.');
 
     $resolved = $engine->resolve(new \Maatify\Slug\Lifecycle\Consumer\Criteria\ResolutionCriteria($scopeProfile, 'UPDATED-PAGE'));
     expect($resolved instanceof SlugResolutionDTO, 'Resolution did not return the public SlugResolutionDTO.');
-    expect($resolved->inputCanonicality === InputFormCanonicalityEnum::NON_CANONICAL, 'Resolution did not expose lookup canonicalization.');
-    expect($resolved->matchKind === MatchKindEnum::CURRENT, 'Resolution did not match the current claim.');
+    expect($resolved->inputCanonicality === InputFormCanonicalityEnum::NonCanonical, 'Resolution did not expose lookup canonicalization.');
+    expect($resolved->matchKind === MatchKindEnum::Current, 'Resolution did not match the current claim.');
     expect($resolved->matchedSlug?->value === 'updated-page', 'Resolution returned an unexpected matched slug.');
     expect($resolved->entity?->entityKey === 'consumer-entity-' . $run, 'Resolution returned an unexpected public entity reference.');
     expect($resolved->bindingRevision === 2, 'Resolution returned an unexpected binding revision.');
@@ -357,7 +481,7 @@ try {
         expect($coldReader->getCurrent(new \Maatify\Slug\Lifecycle\Criteria\CurrentSlugCriteria($identity))?->revision === 2, 'A cold READ ONLY query failed.');
         expect($readPdo->inTransaction(), 'The package ended the Host read-only transaction.');
         $availability = $coldReader->checkAvailability(new \Maatify\Slug\Lifecycle\Consumer\Criteria\AvailabilityCriteria($scopeProfile, 'updated-page', $identity));
-        expect($availability->status === \Maatify\Slug\Lifecycle\Consumer\Enum\AvailabilityStatusEnum::OWNED_BY_SAME_BINDING, 'Read-only availability returned an unexpected owner.');
+        expect($availability->status === \Maatify\Slug\Lifecycle\Consumer\Enum\AvailabilityStatusEnum::OwnedBySameBinding, 'Read-only availability returned an unexpected owner.');
         expect($availability->owner?->state->revision === 2, 'Read-only availability returned an unexpected owner revision.');
         expect($readPdo->inTransaction(), 'Availability ended the Host transaction.');
     } finally {
@@ -531,7 +655,7 @@ function runConcurrencyProof(PDO $pdo, SlugEngine $engine, SlugProfileKey $profi
         expect(($winners[0]['class'] ?? null) === SlugMutationResultDTO::class, 'Consumer race winner did not return the public SlugMutationResultDTO.');
         expect(($winners[0]['slug'] ?? null) === 'race-slug', 'Consumer race winner returned an unexpected slug.');
         expect(($winners[0]['revision'] ?? null) === 2, 'Consumer race winner returned an unexpected revision.');
-        expect(($winners[0]['changeType'] ?? null) === ChangeTypeEnum::CHANGED->value, 'Consumer race winner returned an unexpected change type.');
+        expect(($winners[0]['changeType'] ?? null) === ChangeTypeEnum::Changed->value, 'Consumer race winner returned an unexpected change type.');
         expect(($losers[0]['exception'] ?? null) === SlugAlreadyClaimedException::class, 'Consumer race loser did not return SlugAlreadyClaimedException.');
 
         $scopeId = scalarInt($pdo, 'SELECT id FROM maa_slug_scopes WHERE namespace = :namespace', ['namespace' => $namespace]);

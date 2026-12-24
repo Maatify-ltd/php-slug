@@ -133,7 +133,7 @@ final readonly class RegistryClaimCoordinator
                 continue;
             }
 
-            $claim = $this->registry->insertClaim($lockedScope->id, $binding->id, $slug, RegistryRoleEnum::CURRENT_CANONICAL);
+            $claim = $this->registry->insertClaim($lockedScope->id, $binding->id, $slug, RegistryRoleEnum::CurrentCanonical);
             if ($claim === null) {
                 $winner = $this->registry->findClaimByScopeSlug($lockedScope->id, $slug, true);
                 if ($winner === null) {
@@ -155,7 +155,7 @@ final readonly class RegistryClaimCoordinator
     /** Inserts a claim for a new assignment while preserving existing-role rules. */
     private function insertForAssignment(int $scopeId, int $bindingId, Slug $slug): RegistryClaimRecord
     {
-        $claim = $this->registry->insertClaim($scopeId, $bindingId, $slug, RegistryRoleEnum::CURRENT_CANONICAL);
+        $claim = $this->registry->insertClaim($scopeId, $bindingId, $slug, RegistryRoleEnum::CurrentCanonical);
         if ($claim === null) {
             $winner = $this->registry->findClaimByScopeSlug($scopeId, $slug, true);
             if ($winner === null) {
@@ -181,7 +181,7 @@ final readonly class RegistryClaimCoordinator
         if ($expectedRevision === null || $binding->revision !== $expectedRevision) {
             throw new SlugRevisionConflictException('The Binding revision does not match the claim request.');
         }
-        if ($binding->status !== BindingStatusEnum::RELEASED) {
+        if ($binding->status !== BindingStatusEnum::Released) {
             throw new SlugAssignmentNotPermittedException('Assignment requires an absent or RELEASED Binding.');
         }
     }
@@ -190,8 +190,8 @@ final readonly class RegistryClaimCoordinator
     private function classifyExistingForAssignment(RegistryClaimRecord $claim, int $bindingId): never
     {
         if ($claim->bindingId === $bindingId) {
-            $decision = $this->sameBinding->classify(OperationTypeEnum::ASSIGN_EXACT, $claim->role);
-            if ($decision === SameBindingDecisionEnum::REJECT_ASSIGNMENT) {
+            $decision = $this->sameBinding->classify(OperationTypeEnum::AssignExact, $claim->role);
+            if ($decision === SameBindingDecisionEnum::RejectAssignment) {
                 throw new SlugAssignmentNotPermittedException('Assignment cannot promote or reuse a retained same-Binding role.');
             }
             throw new SlugPersistenceInvariantException('Unsupported same-Binding assignment classification.');
@@ -203,8 +203,8 @@ final readonly class RegistryClaimCoordinator
     private function classifyExistingForGeneratedAssignment(RegistryClaimRecord $claim, int $bindingId): void
     {
         if ($claim->bindingId === $bindingId) {
-            $decision = $this->sameBinding->classify(OperationTypeEnum::ASSIGN_GENERATED, $claim->role);
-            if ($decision === SameBindingDecisionEnum::REJECT_ASSIGNMENT) {
+            $decision = $this->sameBinding->classify(OperationTypeEnum::AssignGenerated, $claim->role);
+            if ($decision === SameBindingDecisionEnum::RejectAssignment) {
                 throw new SlugAssignmentNotPermittedException('Generated assignment cannot reuse a retained same-Binding role.');
             }
             throw new SlugPersistenceInvariantException('Unsupported same-Binding generated classification.');

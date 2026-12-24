@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\Slug\Lifecycle\Repository\Pdo\Transaction;
 
 use PDO;
+use PDOException;
 use Maatify\Slug\Lifecycle\Exception\SlugTransactionParticipationException;
 use Maatify\Slug\Lifecycle\Repository\Transaction\TransactionCoordinatorInterface;
 use Throwable;
@@ -55,9 +56,7 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
             }
 
             try {
-                if (! $this->pdo->commit()) {
-                    throw new SlugTransactionParticipationException('Unable to commit the package transaction.');
-                }
+                $this->commitOwnedOrThrow();
             } catch (SlugTransactionParticipationException $exception) {
                 try {
                     $this->rollbackOwnedOrThrow();
@@ -135,6 +134,35 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
         return $result;
     }
 
+    /**
+     * Calls external code inside the current transaction and confirms that the transaction is still there.
+     *
+     * The server drops the savepoint when it ends the transaction, so releasing it detects a transaction that
+     * ended during the call even if the callback swallowed the error or PDO still reports it as active. An
+     * exception from the callback propagates unchanged. The savepoint then ends with the enclosing rollback.
+     *
+     * @template TResult
+     *
+     * @param callable(): TResult $callback
+     * @return TResult
+     * @throws SlugTransactionParticipationException If the savepoint cannot be created or the transaction did not survive the call.
+     */
+    public function callWithinTransaction(callable $callback): mixed
+    {
+        $savepoint = $this->newSavepointName();
+        $this->execOrThrow(
+            sprintf('SAVEPOINT %s', $savepoint),
+            'Unable to create the savepoint that guards a Host callback.',
+        );
+        $result = $callback();
+        $this->execOrThrow(
+            sprintf('RELEASE SAVEPOINT %s', $savepoint),
+            'Unable to confirm the transaction after a Host callback.',
+        );
+
+        return $result;
+    }
+
     /** Returns a safe unique savepoint name for the current transaction. */
     public function newSavepointName(): string
     {
@@ -164,6 +192,20 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
         );
     }
 
+    /** Commits an active owned transaction without chaining it or closing the session. */
+    private function commitOwnedOrThrow(): void
+    {
+        // Preserve PDO::commit()'s inactive-transaction error when issuing SQL directly.
+        if (! $this->pdo->inTransaction()) {
+            throw new PDOException('There is no active transaction');
+        }
+
+        // Finish only this transaction, irrespective of the Host's completion_type.
+        if ($this->pdo->exec('COMMIT AND NO CHAIN NO RELEASE') === false) {
+            throw new SlugTransactionParticipationException('Unable to commit the package transaction.');
+        }
+    }
+
     /** Rolls back an active owned transaction. Explicit rollback requests require confirmation. */
     private function rollbackOwnedOrThrow(bool $requireActiveTransaction = false): void
     {
@@ -175,15 +217,10 @@ final readonly class PdoTransactionCoordinator implements TransactionCoordinator
             return;
         }
 
-        try {
-            if (! $this->pdo->rollBack()) {
-                throw new SlugTransactionParticipationException('Unable to roll back the package transaction.');
-            }
-        } catch (SlugTransactionParticipationException $exception) {
-            throw $exception;
-        } catch (Throwable $throwable) {
-            throw new SlugTransactionParticipationException('Unable to roll back the package transaction.', 0, $throwable);
-        }
+        $this->execOrThrow(
+            'ROLLBACK AND NO CHAIN NO RELEASE',
+            'Unable to roll back the package transaction.',
+        );
     }
 
     /** Rolls back an owned transaction while preserving the original failure. */

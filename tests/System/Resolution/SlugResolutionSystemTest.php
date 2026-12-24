@@ -36,25 +36,25 @@ final class SlugResolutionSystemTest extends MySqlIntegrationTestCase
         $engine->addAlias(new AddAliasCommand($identity, 'active-alias', 1, new AuditContextDTO()));
         $engine->changeExact(new ChangeExactCommand($identity, 'new-current', 2, new AuditContextDTO()));
         $activeAlias = $engine->resolve(new ResolutionCriteria($identity->scopeProfile, 'active-alias'));
-        self::assertSame(MatchKindEnum::ALIAS, $activeAlias->matchKind);
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $activeAlias->inputCanonicality);
+        self::assertSame(MatchKindEnum::Alias, $activeAlias->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $activeAlias->inputCanonicality);
         $engine->retireAlias(new \Maatify\Slug\Lifecycle\Command\RetireAliasCommand($identity, 'active-alias', 3, new AuditContextDTO()));
 
         $current = $engine->resolve(new ResolutionCriteria($identity->scopeProfile, 'new-current'));
-        self::assertSame(MatchKindEnum::CURRENT, $current->matchKind);
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $current->inputCanonicality);
+        self::assertSame(MatchKindEnum::Current, $current->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $current->inputCanonicality);
         self::assertSame('ACTIVE', $current->bindingStatus?->value);
 
         $nonCanonical = $engine->resolve(new ResolutionCriteria($identity->scopeProfile, 'NEW-CURRENT'));
-        self::assertSame(MatchKindEnum::CURRENT, $nonCanonical->matchKind);
-        self::assertSame(InputFormCanonicalityEnum::NON_CANONICAL, $nonCanonical->inputCanonicality);
+        self::assertSame(MatchKindEnum::Current, $nonCanonical->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::NonCanonical, $nonCanonical->inputCanonicality);
 
         $historical = $engine->resolve(new ResolutionCriteria($identity->scopeProfile, 'current-slug'));
-        self::assertSame(MatchKindEnum::HISTORICAL, $historical->matchKind);
+        self::assertSame(MatchKindEnum::Historical, $historical->matchKind);
         self::assertSame('new-current', $historical->currentSlug?->value);
 
         $retired = $engine->resolve(new ResolutionCriteria($identity->scopeProfile, 'active-alias'));
-        self::assertSame(MatchKindEnum::RETIRED_ALIAS, $retired->matchKind);
+        self::assertSame(MatchKindEnum::RetiredAlias, $retired->matchKind);
 
         $engine->deactivate(new DeactivateBindingCommand($identity, 4, new AuditContextDTO()));
         $inactive = $engine->resolve(new ResolutionCriteria($identity->scopeProfile, 'new-current'));
@@ -69,14 +69,14 @@ final class SlugResolutionSystemTest extends MySqlIntegrationTestCase
         $engine->releaseAllOwnership(new ReleaseAllOwnershipCommand($old, 1, new AuditContextDTO()));
 
         $released = $engine->resolve(new ResolutionCriteria($old->scopeProfile, 'reusable-resolution-slug'));
-        self::assertSame(MatchKindEnum::NONE, $released->matchKind);
-        self::assertSame(InputFormCanonicalityEnum::NOT_APPLICABLE, $released->inputCanonicality);
+        self::assertSame(MatchKindEnum::None, $released->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::NotApplicable, $released->inputCanonicality);
         self::assertNull($released->matchedSlug);
 
         $new = $this->identity('resolution-released-new');
         $engine->assignExact(new AssignExactCommand($new, 'reusable-resolution-slug', null, new AuditContextDTO()));
         $resolved = $engine->resolve(new ResolutionCriteria($old->scopeProfile, 'reusable-resolution-slug'));
-        self::assertSame(MatchKindEnum::CURRENT, $resolved->matchKind);
+        self::assertSame(MatchKindEnum::Current, $resolved->matchKind);
         self::assertSame('resolution-released-new', $resolved->entity?->entityKey);
     }
 
@@ -87,8 +87,8 @@ final class SlugResolutionSystemTest extends MySqlIntegrationTestCase
 
         $result = $engine->resolve(new ResolutionCriteria($scopeProfile, "invalid\0segment"));
 
-        self::assertSame(MatchKindEnum::NONE, $result->matchKind);
-        self::assertSame(InputFormCanonicalityEnum::INVALID, $result->inputCanonicality);
+        self::assertSame(MatchKindEnum::None, $result->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::Invalid, $result->inputCanonicality);
         $statement = $this->pdo->query('SELECT COUNT(*) FROM maa_slug_scopes');
         self::assertNotFalse($statement);
         self::assertSame(0, (int) $statement->fetchColumn());
@@ -97,8 +97,8 @@ final class SlugResolutionSystemTest extends MySqlIntegrationTestCase
         $beforeClaims = $this->scalarInt('SELECT COUNT(*) FROM maa_slug_registry');
         $noMatchScope = new ScopeProfileRequestDTO(new SlugScope('resolution-no-match', null, null), new SlugProfileKey('ascii-v1'));
         $noMatch = $engine->resolve(new ResolutionCriteria($noMatchScope, 'valid-no-match'));
-        self::assertSame(MatchKindEnum::NONE, $noMatch->matchKind);
-        self::assertSame(InputFormCanonicalityEnum::NOT_APPLICABLE, $noMatch->inputCanonicality);
+        self::assertSame(MatchKindEnum::None, $noMatch->matchKind);
+        self::assertSame(InputFormCanonicalityEnum::NotApplicable, $noMatch->inputCanonicality);
         self::assertSame($beforeScopes, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_scopes'));
         self::assertSame($beforeClaims, $this->scalarInt('SELECT COUNT(*) FROM maa_slug_registry'));
     }

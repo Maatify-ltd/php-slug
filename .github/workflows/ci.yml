@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - phase-draft/rc-1
+      - codex/slug-rc3-umbrella
   push:
     branches:
       - main
       - phase-draft/rc-1
+      - codex/slug-rc3-umbrella
 
 permissions:
   contents: read
@@ -80,6 +82,7 @@ jobs:
         php:
           - '8.4'
           - '8.5'
+          - '8.6'
     steps:
       - name: Checkout current commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,7 +105,7 @@ jobs:
           COMPOSER_NO_AUDIT: '0'
         run: bash tools/ci/run-gate.sh latest-tests
       - name: Run the MariaDB snapshot and PDO regression gate
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: |
           temp_caller="$(mktemp -d "$RUNNER_TEMP/slug-integration-path.XXXXXXXX")"
           trap 'rm -rf -- "$temp_caller"' EXIT
@@ -149,6 +152,7 @@ jobs:
         php:
           - '8.4'
           - '8.5'
+          - '8.6'
     steps:
       - name: Checkout current commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -181,6 +185,7 @@ jobs:
         php:
           - '8.4'
           - '8.5'
+          - '8.6'
     steps:
       - name: Checkout current commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -203,9 +208,10 @@ jobs:
           COMPOSER_NO_AUDIT: '0'
         run: bash tools/ci/run-gate.sh examples-smoke
 
+  # Homebrew PHP links a different ICU version from the PHP that setup-php installs. See DEC-023.
   runtime-portability:
-    name: Runtime portability on macOS / PHP 8.5
-    runs-on: macos-15
+    name: Runtime portability on Homebrew PHP 8.5
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout current commit
@@ -220,8 +226,9 @@ jobs:
           HOMEBREW_FORCE_API_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
-          brew install --force-bottle homebrew/core/php@8.5
-          printf '%s\n' "$(brew --prefix homebrew/core/php@8.5)/bin" >> "$GITHUB_PATH"
+          brew=/home/linuxbrew/.linuxbrew/bin/brew
+          "$brew" install --force-bottle homebrew/core/php@8.5
+          printf '%s\n' "$("$brew" --prefix homebrew/core/php@8.5)/bin" >> "$GITHUB_PATH"
       - name: Verify the installed Stable PHP patch
         run: bash tools/ci/run-gate.sh php-runtime "8.5"
       - name: Install Composer 2.10.3
@@ -313,7 +320,7 @@ jobs:
           ln -s 'physical temporary' "$temp_caller/-"
           (
             cd "$temp_caller"
-            TMPDIR=- bash "$GITHUB_WORKSPACE/tools/ci/test-shell-paths.sh" "$RELEASE_ARTIFACT_TARGET"
+            TMPDIR=- bash "$GITHUB_WORKSPACE/tools/ci/test-shell-paths.sh"
           )
       - name: Verify the release artifact or inactive state
         run: bash tools/ci/run-gate.sh release-artifact "$RELEASE_ARTIFACT_SHA" "$RELEASE_ARTIFACT_TARGET"

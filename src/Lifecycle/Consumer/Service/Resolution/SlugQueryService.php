@@ -62,14 +62,14 @@ final readonly class SlugQueryService implements SlugQueryServiceInterface
     {
         $profile = $this->profiles->get($criteria->scopeProfile->expectedProfileKey);
         $lookup = $profile->canonicalizeLookup($criteria->decodedSegment);
-        if ($lookup->canonicality === InputFormCanonicalityEnum::INVALID || $lookup->canonicalSlug === null) {
+        if ($lookup->canonicality === InputFormCanonicalityEnum::Invalid || $lookup->canonicalSlug === null) {
             return new SlugResolutionDTO(
                 $criteria->scopeProfile,
                 $criteria->decodedSegment,
-                InputFormCanonicalityEnum::INVALID,
+                InputFormCanonicalityEnum::Invalid,
                 null,
                 null,
-                MatchKindEnum::NONE,
+                MatchKindEnum::None,
                 null,
                 null,
                 null,
@@ -82,7 +82,7 @@ final readonly class SlugQueryService implements SlugQueryServiceInterface
             ? $this->findResolution($criteria, $lookup->canonicalSlug)
             : $this->resolutionReader->findResolution($criteria->scopeProfile, $lookup->canonicalSlug);
         if ($observation === null) {
-            return $this->none($criteria, InputFormCanonicalityEnum::NOT_APPLICABLE, $lookup->canonicalSlug);
+            return $this->none($criteria, InputFormCanonicalityEnum::NotApplicable, $lookup->canonicalSlug);
         }
 
         $claim = $observation['claim'];
@@ -92,10 +92,10 @@ final readonly class SlugQueryService implements SlugQueryServiceInterface
         }
 
         $matchKind = match ($claim->role) {
-            RegistryRoleEnum::CURRENT_CANONICAL => MatchKindEnum::CURRENT,
-            RegistryRoleEnum::ACTIVE_ALIAS => MatchKindEnum::ALIAS,
-            RegistryRoleEnum::HISTORICAL_CANONICAL => MatchKindEnum::HISTORICAL,
-            RegistryRoleEnum::RETIRED_ALIAS => MatchKindEnum::RETIRED_ALIAS,
+            RegistryRoleEnum::CurrentCanonical => MatchKindEnum::Current,
+            RegistryRoleEnum::ActiveAlias => MatchKindEnum::Alias,
+            RegistryRoleEnum::HistoricalCanonical => MatchKindEnum::Historical,
+            RegistryRoleEnum::RetiredAlias => MatchKindEnum::RetiredAlias,
         };
 
         return new SlugResolutionDTO(
@@ -143,7 +143,7 @@ final readonly class SlugQueryService implements SlugQueryServiceInterface
             $canonicality,
             $canonicalSlug,
             null,
-            MatchKindEnum::NONE,
+            MatchKindEnum::None,
             null,
             null,
             null,

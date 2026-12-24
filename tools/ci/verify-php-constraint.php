@@ -26,18 +26,15 @@ if (! is_string($constraint) || $constraint === '') {
     exit(1);
 }
 
-// These are Composer-only probes, including the hypothetical forward PHP 8.6 minor.
+// These are Composer-only probes of the technical range. 8.7.0 stands for a
+// hypothetical forward minor in the range.
 $expectations = [
     '8.3.99' => false,
-    '8.4.0' => false,
-    '8.4.26' => false,
-    '8.4.27' => true,
-    '8.4.28' => true,
-    '8.5.0' => false,
-    '8.5.11' => false,
-    '8.5.12' => true,
-    '8.5.13' => true,
+    '8.4.0' => true,
+    '8.4.1' => true,
+    '8.5.0' => true,
     '8.6.0' => true,
+    '8.7.0' => true,
     '9.0.0' => false,
 ];
 $passed = true;
@@ -49,8 +46,8 @@ foreach ($expectations as $version => $expected) {
     $passed = $passed && $matches;
 }
 
-if (($manifest['config']['platform']['php'] ?? null) !== '8.4.27') {
-    fwrite(STDERR, "config.platform.php must match the lowest eligible patch (8.4.27).\n");
+if (($manifest['config']['platform']['php'] ?? null) !== '8.4.0') {
+    fwrite(STDERR, "config.platform.php must match the lowest admitted version (8.4.0).\n");
     $passed = false;
 }
 

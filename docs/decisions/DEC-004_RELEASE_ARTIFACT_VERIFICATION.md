@@ -31,4 +31,4 @@ A single command for local and CI verification lets maintainers reproduce both p
 
 ## Canonical Contract / Current Owner
 
-[CONTRIBUTING.md](../../CONTRIBUTING.md#6-release-artifact-verification) owns the commands and their operational prerequisites. The pinned [CI Workflow Standard](../php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md) owns release verification semantics.
+[CONTRIBUTING.md](../../CONTRIBUTING.md#7-release-artifact-verification) owns the commands and their operational prerequisites. The pinned [CI Workflow Standard](../php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md) owns release verification semantics.

@@ -11,7 +11,7 @@
 [![Status](https://img.shields.io/badge/Status-Release%20Candidate-orange.svg)](#publication-state)
 [![Artifact target](https://img.shields.io/badge/Artifact%20target-1.0.0--rc.3-blue.svg)](#publication-state)
 [![Published at qualification](https://img.shields.io/badge/Published%20at%20qualification-1.0.0--rc.2-blue.svg)](https://packagist.org/packages/maatify/php-slug#v1.0.0-rc.2)
-[![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4.27%20%3C8.5.0%20%7C%7C%20%3E%3D8.5.12%20%3C9.0.0-8892BF)](composer.json)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-Max-brightgreen.svg)](#quality-status)
 
@@ -62,24 +62,44 @@ The requirements and examples below are for RC.3.
 
 | Requirement | Value |
 |---|---|
-| PHP (Composer) | `>=8.4.27 <8.5.0 \|\| >=8.5.12 <9.0.0` |
+| PHP (Composer) | `^8.4` |
 | Database | PDO MySQL; `mysql:8.0.36` is the CI reproducibility target |
 | Extensions | `ext-filter`, `ext-intl`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` |
-| Direct packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence 1.0.0-rc.2` (temporary RC dependency) |
+| Direct packages | `maatify/exceptions ^1.0`, `maatify/shared-common ^1.0`, `maatify/php-persistence ^1.0` |
 
-CI verifies PHP 8.4 and 8.5. Composer also admits newer PHP 8 minors within this range. Each newer minor needs its own security and compatibility evidence before it can be listed as supported.
+CI verifies PHP 8.4, 8.5, and 8.6. Composer also admits later PHP 8 minors within this range. Each later minor needs its own compatibility evidence before it can be listed as supported.
 
 Built-in profiles require the normalization and transliteration capabilities provided by `ext-intl`; the package verifies those capabilities at runtime. No exact ICU or Unicode version is required from the consumer.
 
 ## Installation
 
-Once RC.3 is published to Packagist, install the exact target and its Persistence dependency using the following command. Keep your project's `minimum-stability` set to `stable`; the two `@RC` allowances apply to these packages.
+Once RC.3 is published to Packagist, install the exact target with the command below. Keep your project's `minimum-stability` set to `stable`. Composer installs the compatible Stable Persistence dependency through Slug.
 
 ```bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-slug:1.0.0-rc.3@RC
 ```
 
-**Upgrading from RC.2.** Stop Slug traffic and apply the additive `003_registry_lock_projection.sql` migration before enabling the RC.3 persisted runtime. Follow the [schema upgrade guide](schema/mysql/README.md#installation-and-upgrade) for the backfill and verification steps. Update any pagination imports from the retired `maatify/persistence` dependency to the [types from `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination).
+**Upgrading from RC.2.** First ensure your PHP version meets the requirements above. Stop Slug traffic and apply the additive `003_registry_lock_projection.sql` migration before enabling the RC.3 persisted runtime. Follow the [schema upgrade guide](schema/mysql/README.md#installation-and-upgrade) for the backfill and verification steps. Update any pagination imports from the retired `maatify/persistence` dependency to the [types from `maatify/php-persistence`](SLUG_PACKAGE_REFERENCE.md#10-management-resolution-and-pagination). Replace upper-case enum cases with their PascalCase names, for example `BindingStatusEnum::ACTIVE` with `BindingStatusEnum::Active`; the stored values are unchanged. The [CHANGELOG](CHANGELOG.md) lists every breaking change.
+
+## Upgrading from the Persistence RC.2 trial
+
+If your project used the checkout trial and still requires `maatify/php-persistence:1.0.0-rc.2@RC` directly, update that requirement before installing Slug RC.3 after publication. Composer can otherwise retain Persistence RC.2 in your lock file.
+
+If Slug alone needs Persistence, remove the direct requirement and let Slug resolve it:
+
+```bash
+composer remove maatify/php-persistence --no-update
+composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
+```
+
+If your application also uses Persistence directly, keep the requirement and change it to Stable Major 1:
+
+```bash
+composer require 'maatify/php-persistence:^1.0' --no-update
+composer require maatify/php-slug:1.0.0-rc.3@RC --with-all-dependencies
+```
+
+Keep `minimum-stability` set to `stable` in both cases. Check that `composer show maatify/php-persistence` reports a stable 1.x version and commit the updated `composer.json` and `composer.lock` for your application.
 
 ## Published RC.2
 

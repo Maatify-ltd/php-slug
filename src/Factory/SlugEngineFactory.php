@@ -21,6 +21,7 @@ use Maatify\Slug\Lifecycle\Repository\Pdo\Binding\PdoBindingMaintenanceRepositor
 use Maatify\Slug\Lifecycle\Management\Repository\Pdo\PdoSlugManagementQueryRepository;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Registry\PdoRegistryRepository;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Scope\PdoScopeRepository;
+use Maatify\Slug\Lifecycle\Repository\Pdo\Transaction\PdoTransactionBoundReservedSlugPolicy;
 use Maatify\Slug\Lifecycle\Repository\Pdo\Transaction\PdoTransactionCoordinator;
 use Maatify\Slug\Lifecycle\Service\SlugLifecycleService;
 use Maatify\Slug\Lifecycle\Service\PersistedSlugLifecycleService;
@@ -47,6 +48,7 @@ final class SlugEngineFactory
         $capabilities = new PdoCapabilityGuard($pdo);
         $mutationCapabilities = new PdoMutationCapabilityGuard($capabilities);
         $transactions = new PdoTransactionCoordinator($pdo);
+        $mutationReservedPolicy = new PdoTransactionBoundReservedSlugPolicy($reservedPolicy, $transactions);
         $scopePersistence = new PdoScopeRepository($pdo, $profiles, $clock, $capabilities, $transactions);
         $scopes = new SlugScopeRegistryService($scopePersistence);
         $registry = new PdoRegistryRepository($pdo, $profiles, $scopePersistence, $clock, $capabilities);
@@ -65,7 +67,7 @@ final class SlugEngineFactory
             $transactions,
             $mutationCapabilities,
             $clock,
-            $reservedPolicy,
+            $mutationReservedPolicy,
             $candidates,
             $fingerprints,
             $operationKeys,
@@ -78,7 +80,7 @@ final class SlugEngineFactory
             $transactions,
             $mutationCapabilities,
             $clock,
-            $reservedPolicy,
+            $mutationReservedPolicy,
             $fingerprints,
             $operationKeys,
         );
@@ -90,7 +92,7 @@ final class SlugEngineFactory
             $transactions,
             $mutationCapabilities,
             $maintenance,
-            $reservedPolicy,
+            $mutationReservedPolicy,
             $clock,
             $candidates,
             $fingerprints,

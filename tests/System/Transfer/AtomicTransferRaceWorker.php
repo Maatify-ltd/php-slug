@@ -83,7 +83,7 @@ try {
         $identity($sourceKey),
         $identity('transfer-target'),
         $transferredSlug,
-        new TransferReplacementIntentDTO(ClaimIntentModeEnum::EXACT, $replacementSlug),
+        new TransferReplacementIntentDTO(ClaimIntentModeEnum::Exact, $replacementSlug),
         1,
         2,
         new AuditContextDTO(),

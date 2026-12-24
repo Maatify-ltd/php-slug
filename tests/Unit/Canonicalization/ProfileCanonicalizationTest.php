@@ -76,11 +76,11 @@ final class ProfileCanonicalizationTest extends TestCase
     {
         $unicode = $this->unicode();
         $nonCanonical = $unicode->canonicalizeLookup('iPhone-Pro');
-        self::assertSame(InputFormCanonicalityEnum::NON_CANONICAL, $nonCanonical->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::NonCanonical, $nonCanonical->canonicality);
         self::assertSame('iphone-pro', $nonCanonical->canonicalSlug?->value);
 
         $invalid = $unicode->canonicalizeLookup('hello!!!');
-        self::assertSame(InputFormCanonicalityEnum::INVALID, $invalid->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Invalid, $invalid->canonicality);
         self::assertNull($invalid->canonicalSlug);
     }
 
@@ -89,9 +89,9 @@ final class ProfileCanonicalizationTest extends TestCase
         $unicode = $this->unicode();
         $ascii = $this->ascii();
 
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $unicode->canonicalizeLookup('iphone-pro')->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $unicode->canonicalizeLookup('iphone-pro')->canonicality);
         self::assertSame('iphone-pro', $unicode->canonicalizeClaim('iphone-pro')->slug->value);
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $ascii->canonicalizeLookup('uber-cafe')->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $ascii->canonicalizeLookup('uber-cafe')->canonicality);
         self::assertSame('uber-cafe', $ascii->canonicalizeClaim('uber-cafe')->slug->value);
     }
 
@@ -122,7 +122,7 @@ final class ProfileCanonicalizationTest extends TestCase
         self::assertSame($generated, $profile->canonicalizeClaim($generated)->slug->value);
 
         $lookup = $profile->canonicalizeLookup($generated);
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $lookup->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $lookup->canonicality);
         self::assertSame($generated, $lookup->canonicalSlug?->value);
     }
 
@@ -134,7 +134,7 @@ final class ProfileCanonicalizationTest extends TestCase
 
         self::assertSame('café', $nfc);
         self::assertSame($nfc, $nfd);
-        self::assertSame(InputFormCanonicalityEnum::NON_CANONICAL, $profile->canonicalizeLookup("cafe\u{0301}")->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::NonCanonical, $profile->canonicalizeLookup("cafe\u{0301}")->canonicality);
         self::assertSame($nfc, $profile->canonicalizeLookup("cafe\u{0301}")->canonicalSlug?->value);
     }
 

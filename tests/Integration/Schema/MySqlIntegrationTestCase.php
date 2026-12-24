@@ -93,7 +93,7 @@ abstract class MySqlIntegrationTestCase extends TestCase
     }
 
     /** @return array{SLUG_TEST_DB_HOST: string, SLUG_TEST_DB_PORT: string, SLUG_TEST_DB_NAME: string, SLUG_TEST_DB_USER: string, SLUG_TEST_DB_PASSWORD: string} */
-    private function testConfiguration(): array
+    protected function testConfiguration(): array
     {
         $configuration = [];
         foreach ([

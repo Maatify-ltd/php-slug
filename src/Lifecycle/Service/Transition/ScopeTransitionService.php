@@ -123,20 +123,17 @@ final readonly class ScopeTransitionService
 
             $sourceRecord = null;
             $targetRecord = null;
-            $targetWasPresent = false;
             $targetCreated = false;
             foreach ($bindingScopes as $scope) {
-                $record = $this->registry->findBindingRecord($scope, $command->source->entity, true);
                 if ($scope->id === $sourceScope->id) {
-                    if ($record === null) {
+                    $sourceRecord = $this->registry->findBindingRecord($scope, $command->source->entity, true);
+                    if ($sourceRecord === null) {
                         throw new SlugNotFoundException('The transition source Binding was not found.');
                     }
-                    $sourceRecord = $record;
                     continue;
                 }
 
-                $targetWasPresent = $record !== null;
-                $targetRecord = $record ?? $this->registry->lockOrCreateBindingRecord($scope, $command->source->entity);
+                $targetRecord = $this->registry->lockOrCreateBindingRecord($scope, $command->source->entity);
                 $targetCreated = $targetRecord->createdInCurrentTransaction;
             }
             if ($sourceRecord === null || $targetRecord === null) {
@@ -144,12 +141,11 @@ final readonly class ScopeTransitionService
             }
             $targetIdentity = new BindingIdentityDTO($command->targetScope, $command->source->entity);
 
-            $existing = $this->existingOperation([$sourceRecord->id, $targetRecord->id], $command->audit);
-            if ($targetWasPresent && $existing === null) {
+            // An existing target is either a replay or a conflict, so that decision needs a
+            // current read. A new target cannot take part in an earlier operation.
+            $existing = $this->existingOperation([$sourceRecord->id, $targetRecord->id], $command->audit, ! $targetCreated);
+            if (! $targetCreated && $existing === null) {
                 throw new SlugRevisionConflictException('The transition target Binding must be absent at first execution.');
-            }
-            if (! $targetWasPresent && ! $targetCreated && $existing === null) {
-                throw new SlugRevisionConflictException('The transition target Binding was created by another operation.');
             }
 
             $reservation = $this->reserve(
@@ -163,7 +159,7 @@ final readonly class ScopeTransitionService
             }
 
             $this->assertRevision($sourceRecord, $command->sourceExpectedRevision);
-            if (! in_array($sourceRecord->status, [BindingStatusEnum::ACTIVE, BindingStatusEnum::INACTIVE], true) || $sourceRecord->currentRegistryId === null) {
+            if (! in_array($sourceRecord->status, [BindingStatusEnum::Active, BindingStatusEnum::Inactive], true) || $sourceRecord->currentRegistryId === null) {
                 throw new SlugAssignmentNotPermittedException('Transition source must be ACTIVE or INACTIVE and have a current claim.');
             }
             if (! $targetCreated) {
@@ -198,7 +194,7 @@ final readonly class ScopeTransitionService
             $sourceEvents = [];
             if ($command->mode->value === 'MOVE') {
                 $sourceEvents[] = $this->claimEvent(
-                    HistoryEventTypeEnum::SCOPE_TRANSITIONED_OUT,
+                    HistoryEventTypeEnum::ScopeTransitionedOut,
                     $command->source,
                     $sourceBefore->currentClaim->slug,
                     $command->targetScope,
@@ -208,7 +204,7 @@ final readonly class ScopeTransitionService
                 );
             }
             $targetEvents = [$this->claimEvent(
-                HistoryEventTypeEnum::SCOPE_TRANSITIONED_IN,
+                HistoryEventTypeEnum::ScopeTransitionedIn,
                 $targetIdentity,
                 $targetClaim->toDto($this->profiles)->slug,
                 $command->source->scopeProfile,
@@ -222,12 +218,12 @@ final readonly class ScopeTransitionService
             $targetHistory = $this->appendEvents($targetRecord->id, 0, $targetEvents);
 
             $targetClaimId = $targetClaim->id;
-            $this->registry->mutateBinding($targetRecord->id, $targetRecord->revision, BindingStatusEnum::ACTIVE, $targetClaimId, 1);
+            $this->registry->mutateBinding($targetRecord->id, $targetRecord->revision, BindingStatusEnum::Active, $targetClaimId, 1);
             if ($command->mode->value === 'MOVE') {
                 $this->registry->mutateBinding(
                     $sourceBefore->id,
                     $sourceBefore->state->revision,
-                    BindingStatusEnum::INACTIVE,
+                    BindingStatusEnum::Inactive,
                     $sourceBefore->currentClaim->id,
                     $sourceBefore->state->historySequence + 1,
                 );
@@ -244,7 +240,7 @@ final readonly class ScopeTransitionService
             );
             $targetParticipant = new BindingStateResultDTO(null, $targetAfter, true, $targetAfter->state->revision, $targetHistory);
             $result = new ScopeTransitionResultDTO(
-                OperationTypeEnum::TRANSITION_SCOPE,
+                OperationTypeEnum::TransitionScope,
                 $this->operationKey($reservation),
                 false,
                 $command->mode,
@@ -265,7 +261,7 @@ final readonly class ScopeTransitionService
                 $snapshot = ResultSnapshotEncoder::encode($result);
                 $this->operations->commitSnapshot(
                     $reservation->operation->id,
-                    new ResultSnapshotMetadata('transition', 1, OperationTypeEnum::TRANSITION_SCOPE, $reservation->operation->operationKey, $snapshot),
+                    new ResultSnapshotMetadata('transition', 1, OperationTypeEnum::TransitionScope, $reservation->operation->operationKey, $snapshot),
                     $this->profiles,
                 );
             }
@@ -277,7 +273,7 @@ final readonly class ScopeTransitionService
     /** @return list<Slug> */
     private function candidateList(SlugProfileInterface $profile, TransitionScopeCommand $command): array
     {
-        if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::EXACT) {
+        if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::Exact) {
             return [$profile->canonicalizeClaim($command->targetClaimIntent->value)->slug];
         }
 
@@ -297,7 +293,7 @@ final readonly class ScopeTransitionService
     ): RegistryClaimRecord {
         foreach ($candidates as $candidate) {
             if (in_array($candidate->value, $occupiedSlugs, true)) {
-                if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::EXACT) {
+                if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::Exact) {
                     if ($this->reservations->isReserved($command->targetScope->scope, $candidate)) {
                         throw new SlugReservedException('The exact transition target claim is reserved.');
                     }
@@ -306,17 +302,17 @@ final readonly class ScopeTransitionService
                 continue;
             }
             if ($this->reservations->isReserved($command->targetScope->scope, $candidate)) {
-                if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::EXACT) {
+                if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::Exact) {
                     throw new SlugReservedException('The exact transition target claim is reserved.');
                 }
                 continue;
             }
-            $claim = $this->registry->insertClaim($scopeId, $target->id, $candidate, RegistryRoleEnum::CURRENT_CANONICAL);
+            $claim = $this->registry->insertClaim($scopeId, $target->id, $candidate, RegistryRoleEnum::CurrentCanonical);
             if ($claim !== null) {
                 return $claim;
             }
             {
-                if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::EXACT) {
+                if ($command->targetClaimIntent->mode === ClaimIntentModeEnum::Exact) {
                     throw new SlugAlreadyClaimedException('The exact transition target claim was claimed concurrently.');
                 }
             }
@@ -361,7 +357,7 @@ final readonly class ScopeTransitionService
             $identity->entity,
             $slug,
             null,
-            RegistryRoleEnum::CURRENT_CANONICAL,
+            RegistryRoleEnum::CurrentCanonical,
             null,
             $relatedScope->scope,
             $relatedEntity,
@@ -409,13 +405,13 @@ final readonly class ScopeTransitionService
     }
 
     /** @param list<int> $bindingIds */
-    private function existingOperation(array $bindingIds, AuditContextDTO $audit): ?OperationRecord
+    private function existingOperation(array $bindingIds, AuditContextDTO $audit, bool $current): ?OperationRecord
     {
         if ($audit->idempotencyKey === null) {
             return null;
         }
         foreach ($bindingIds as $bindingId) {
-            $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey, true);
+            $existing = $this->operations->findByParticipant($bindingId, $audit->idempotencyKey, $current);
             if ($existing !== null) {
                 return $existing;
             }
@@ -438,7 +434,7 @@ final readonly class ScopeTransitionService
             new OperationParticipant($bindingIds[0], $audit->idempotencyKey, 'SOURCE'),
             new OperationParticipant($bindingIds[1], $audit->idempotencyKey, 'TARGET'),
         ];
-        return $this->operations->reserve($key, OperationTypeEnum::TRANSITION_SCOPE, $fingerprint, 'transition', 1, $participants);
+        return $this->operations->reserve($key, OperationTypeEnum::TransitionScope, $fingerprint, 'transition', 1, $participants);
     }
 
     /** Decodes the locked reservation and verifies the mode of the original request. */
@@ -458,12 +454,12 @@ final readonly class ScopeTransitionService
     /** Builds the canonical request fingerprint for a scope transition. */
     private function fingerprint(TransitionScopeCommand $command, ?Slug $exactCandidate): string
     {
-        $intentValue = $command->targetClaimIntent->mode === ClaimIntentModeEnum::EXACT
+        $intentValue = $command->targetClaimIntent->mode === ClaimIntentModeEnum::Exact
             ? $exactCandidate?->value
             : $command->targetClaimIntent->value;
         $payload = [
             'contract_version' => 1,
-            'operation_type' => OperationTypeEnum::TRANSITION_SCOPE->value,
+            'operation_type' => OperationTypeEnum::TransitionScope->value,
             'source_scope' => $this->scopeArray($command->source->scopeProfile),
             'source_binding' => $this->entityArray($command->source),
             'target_scope' => $this->scopeArray($command->targetScope),

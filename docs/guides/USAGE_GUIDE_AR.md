@@ -11,7 +11,7 @@
 
 ## المتطلبات
 
-- PHP (Composer): `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0`. تتحقق CI من PHP 8.4 و8.5. يسمح Composer أيضًا بفروع PHP 8 الأحدث ضمن هذا النطاق. يلزم دليل مستقل على الأمان والتوافق لكل فرع أحدث قبل إعلان دعمه.
+- PHP (Composer): `^8.4`. تتحقق CI من PHP 8.4 و8.5 و8.6. يسمح Composer أيضًا بفروع PHP 8 اللاحقة ضمن هذا النطاق. يلزم دليل توافق مستقل لكل فرع لاحق قبل إعلان دعمه.
 - `ext-filter` و`ext-intl` و`ext-mbstring` و`ext-pdo` و`ext-pdo_mysql`.
 - تحتاج الـProfiles المدمجة إلى capabilities الـnormalization والـtransliteration من `ext-intl`، وتتحقق الحزمة منها أثناء التشغيل. لا يوجد إصدار محدد مطلوب من ICU أو Unicode.
 - يحتاج المسار stateless إلى production Composer autoload فقط.
@@ -24,14 +24,18 @@
 بعد نشر RC.3 عبر Packagist، ثبّتها بالأمر التالي:
 
 ~~~bash
-composer require maatify/php-slug:1.0.0-rc.3@RC maatify/php-persistence:1.0.0-rc.2@RC
+composer require maatify/php-slug:1.0.0-rc.3@RC
 ~~~
 
-أبقِ قيمة `minimum-stability` في المشروع على `stable`. راجع [قسم التثبيت في README](../../README_AR.md#التثبيت) لترقية RC.2 وتغيير أنواع الترقيم. إذا كنت تستخدم RC.2، اتّبع [دليل نسختها](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE_AR.md).
+أبقِ قيمة `minimum-stability` في المشروع على `stable`. راجع [قسم التثبيت في README](../../README_AR.md#التثبيت) لترقية RC.2 وتغيير أسماء حالات الـenums وأنواع الترقيم. إذا كنت تستخدم RC.2، اتّبع [دليل نسختها](https://github.com/Maatify-ltd/php-slug/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE_AR.md).
+
+لو مشروعك لا يزال يطلب Persistence RC.2 مباشرةً من تجربة المستودع، اتّبع [خطوات ترقية Composer](../../README_AR.md#الترقية-من-تجربة-persistence-rc2).
 
 ## ما لا تهدف إليه الحزمة وحدود Host
 
 لا تملك الحزمة Persistence لكيان Host أو وجوده، ولا authentication أو authorization أو routing أو URL construction أو HTTP أو SEO أو framework integration. يملك Host اتصال PDO وتهيئته، ويمرر ReservedSlugPolicyInterface وClockInterface، ويحدد هوية الكيان واحتياجات التطبيق.
+
+تستدعي عمليات التعديل سياسة الحجز داخل المعاملة. إذا كانت السياسة تستعلم عبر `PDO` نفسه، فاترك أخطاء قاعدة البيانات تمر ولا تلتقطها ثم تُرجع قرارًا. وإذا ظهر `SlugTransactionParticipationException` داخل معاملة بدأتها أنت، فتراجع عنها ولا تعتمدها. راجع [قواعد المعاملات](../../SLUG_PACKAGE_REFERENCE.md#9-persistence-transactions-and-concurrency).
 
 لا يستخدم المستهلك جداول الحزمة أو repositories أو SQL باعتبارها Public API. راجع Package Reference للعقد الكامل وحدود الملكية.
 

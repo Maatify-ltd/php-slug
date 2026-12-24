@@ -279,6 +279,95 @@ enum Sample {
     }
 }
 PHP],
+    'enum PascalCase cases pass' => [true, <<<'PHP'
+<?php
+enum Sample: string {
+    case Active = 'ACTIVE';
+    case CurrentCanonical = 'CURRENT_CANONICAL';
+    case Version2 = 'V2';
+}
+PHP],
+    'reject enum upper-case case' => [false, <<<'PHP'
+<?php
+enum Sample: string {
+    case ACTIVE = 'ACTIVE';
+}
+PHP],
+    'reject enum snake-case case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case Current_Canonical;
+}
+PHP],
+    'reject enum camel-case case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case currentCanonical;
+}
+PHP],
+    'enum single-letter words pass' => [true, <<<'PHP'
+<?php
+enum Sample {
+    case A;
+    case AToB;
+    case XAxis;
+}
+PHP],
+    'reject enum upper-case acronym case' => [false, <<<'PHP'
+<?php
+enum Sample {
+    case HTTP2;
+}
+PHP],
+    'switch case inside enum method is not an enum case' => [true, <<<'PHP'
+<?php
+enum Sample {
+    case Active;
+
+    public function label(int $value): string {
+        switch ($value) {
+            case SOME_CONSTANT:
+                return "{$value}";
+        }
+
+        return '';
+    }
+}
+PHP],
+    'switch case returning interpolated string pass' => [true, <<<'PHP'
+<?php
+switch ($value) {
+    case 1:
+        return "{$value} and {$map['key']}";
+    default:
+        return '';
+}
+PHP],
+    'reject unterminated case after interpolated string' => [false, <<<'PHP'
+<?php
+switch ($value) {
+    case 1:
+        echo "{$value}";
+    case 2:
+        echo 'two';
+        break;
+}
+PHP],
+    'coalesce after multiline block comment rejected' => [false, "<?php\n\$result = \$source /* Fallback.\n    End. */ ?? 'default';\n"],
+    'concatenation over-indented rejected' => [false, "<?php\n\$result = \$provider\n    ->value()\n        . 'suffix';\n"],
+    'concatenation indented once pass' => [true, "<?php\n\$result = \$provider\n    ->value()\n    . 'suffix';\n"],
+    'boolean operator at end of line rejected' => [false, "<?php\n\$valid = \$first &&\n    \$second;\n"],
+    'statement continuation not indented rejected' => [false, "<?php\nfunction run(bool \$a, bool \$b): bool\n{\n    return \$a\n    && \$b;\n}\n"],
+    'multiline condition aligned with first operand pass' => [true, "<?php\nif (\n    \$expr1\n    && \$expr2\n) {\n    run();\n}\n"],
+    'array element concatenation aligned pass' => [true, "<?php\n\$queries = [\n    'SELECT 1 '\n    . 'FROM dual',\n];\n"],
+    'nested continuation in ternary branch pass' => [true, "<?php\n\$valid = \$ready\n    ? \$first\n        && \$second\n    : \$third;\n"],
+    'nested continuation in match arm pass' => [true, "<?php\n\$valid = match (\$type) {\n    Kind::First\n        => \$first\n        && \$second,\n    default => false,\n};\n"],
+    'unary minus and reference at line start pass' => [true, "<?php\n\$values = [\n    -1,\n    &\$reference,\n];\n"],
+    'references after keywords and openers pass' => [true, "<?php\nfunction &read(array &\$items): array\n{\n    foreach (\$items as &\$item) {\n        \$item = &\$items;\n    }\n\n    return \$items;\n}\n"],
+    'bitwise and at end of line rejected' => [false, "<?php\n\$mask = \$flags &\n    \$allowed;\n"],
+    'bitwise and over-indented rejected' => [false, "<?php\n\$mask = \$flags\n        & \$allowed;\n"],
+    'continuation after bitwise and line pass' => [true, "<?php\n\$mask = \$flags\n    & \$allowed\n    | \$extra;\n"],
+    'continuation after bitwise and line with addition pass' => [true, "<?php\n\$total = \$base\n    & \$mask\n    + \$offset;\n"],
     'single multiline array argument pass' => [true, "<?php\nconsume([\n    1,\n]);\n"],
     'single multiline closure argument pass' => [true, "<?php\nconsume(function (): void {\n});\n"],
     'reject split scalar argument list first inline' => [false, "<?php\nconsume(\$first,\n    \$second);\n"],
@@ -570,6 +659,32 @@ foreach ($rows as
 }
 PHP],
 ];
+
+$pipeCases = [
+    'pipe after multiline block comment rejected' => [false, "<?php\n\$result = \$source /* Normalize the value.\n    End of note. */ |> trim(...);\n"],
+    'pipe on line after multiline block comment pass' => [true, "<?php\n\$result = \$source /* Normalize the value.\n    End of note. */\n    |> trim(...);\n"],
+    'pipe indented once after method chain pass' => [true, "<?php\n\$result = \$provider\n    ->value()\n    |> trim(...);\n"],
+    'pipe over-indented after method chain rejected' => [false, "<?php\n\$result = \$provider\n    ->value()\n        |> trim(...);\n"],
+    'pipe chain from PER-CS example pass' => [true, "<?php\n\$variable4 = '<foo>'\n    |> strtoupper(...)\n    |> htmlspecialchars(...);\n"],
+    'single-line pipe chain pass' => [true, "<?php\n\$value = \$a |> trim(...) |> strtoupper(...);\n"],
+    'pipe at end of line rejected' => [false, "<?php\n\$result = \$source |>\n    trim(...);\n"],
+    'pipe under-indented rejected' => [false, "<?php\nfunction run(string \$source): string\n{\n    return \$source\n    |> trim(...);\n}\n"],
+    'pipe in return indented once pass' => [true, "<?php\nfunction run(string \$source): string\n{\n    return \$source\n        |> trim(...);\n}\n"],
+    'pipe inside argument indented from argument pass' => [true, "<?php\nconsume(\n    \$value\n        |> trim(...),\n);\n"],
+    'pipe aligned with argument operand pass' => [true, "<?php\nconsume(\n    \$value\n    |> trim(...),\n);\n"],
+    'pipe inside argument not indented rejected' => [false, "<?php\nconsume(\n    \$value\n|> trim(...),\n);\n"],
+    'pipe after multiline closure operand pass' => [true, "<?php\n\$result = function (): string {\n    return 'x';\n}\n    |> run(...);\n"],
+    'pipe after line comment pass' => [true, "<?php\n\$result = \$source // Normalize.\n    |> trim(...);\n"],
+    'pipe after earlier block statement pass' => [true, "<?php\nif (\$ready) {\n    start();\n}\n\$result = \$source\n    |> trim(...);\n"],
+];
+
+if (defined('T_PIPE')) {
+    $cases += $pipeCases;
+} elseif (PHP_VERSION_ID >= 80500) {
+    throw new RuntimeException('The pipe operator must tokenize on PHP 8.5 or later.');
+} else {
+    printf("Skipped %d pipe operator cases: PHP %s has no pipe operator.%s", count($pipeCases), PHP_VERSION, PHP_EOL);
+}
 
 foreach ($cases as $name => [$expectedPass, $source]) {
     $file = $root . '/' . sha1($name) . '.php';

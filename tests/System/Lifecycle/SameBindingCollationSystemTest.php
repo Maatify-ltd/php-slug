@@ -52,7 +52,7 @@ final class SameBindingCollationSystemTest extends MySqlIntegrationTestCase
         $stored = $aliasPath ? 'alias ' : 'alpha ';
         $requested = $equivalentInput ? rtrim($stored) : $stored;
         $availability = $engine->checkAvailability(new AvailabilityCriteria($owner->scopeProfile, $requested, $owner));
-        self::assertSame(AvailabilityStatusEnum::OWNED_BY_SAME_BINDING, $availability->status);
+        self::assertSame(AvailabilityStatusEnum::OwnedBySameBinding, $availability->status);
         self::assertSame($stored, $engine->resolve(new ResolutionCriteria($owner->scopeProfile, $requested))->matchedSlug?->value);
         $before = $this->counts();
         $this->pdo->exec('CREATE TEMPORARY TABLE same_binding_host_marker (id INT PRIMARY KEY) ENGINE=InnoDB');
@@ -166,13 +166,13 @@ final class SameBindingCollationSystemTest extends MySqlIntegrationTestCase
     {
         [$engine, $owner, $target, $revision] = $this->seed('transfer-current');
         $this->expectException(SlugTransferReplacementConflictException::class);
-        $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, 'alpha ', new TransferReplacementIntentDTO(ClaimIntentModeEnum::EXACT, 'alpha'), $revision, 2, new AuditContextDTO()));
+        $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, 'alpha ', new TransferReplacementIntentDTO(ClaimIntentModeEnum::Exact, 'alpha'), $revision, 2, new AuditContextDTO()));
     }
 
     public function testGeneratedReplacementSkipsTheDatabaseEquivalentMovedCurrent(): void
     {
         [$engine, $owner, $target, $revision] = $this->seed('transfer-current');
-        $result = $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, 'alpha ', new TransferReplacementIntentDTO(ClaimIntentModeEnum::GENERATED, 'alpha'), $revision, 2, new AuditContextDTO()));
+        $result = $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, 'alpha ', new TransferReplacementIntentDTO(ClaimIntentModeEnum::Generated, 'alpha'), $revision, 2, new AuditContextDTO()));
         self::assertSame('alpha-2', $result->sourceResult->after->currentClaim?->slug->value);
         self::assertSame('alpha ', $result->targetResult->after->currentClaim?->slug->value);
     }
@@ -258,8 +258,8 @@ final class SameBindingCollationSystemTest extends MySqlIntegrationTestCase
             'promote-alias' => $engine->promoteAliasToCurrent(new PromoteAliasToCurrentCommand($owner, $candidate, $revision, $audit)),
             'restore-historical' => $engine->restoreHistorical(new RestoreHistoricalCommand($owner, $candidate, $revision, $audit)),
             'transfer-alias' => $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, $candidate, null, $revision, 1, $audit)),
-            'transfer-current' => $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, $candidate, new TransferReplacementIntentDTO(ClaimIntentModeEnum::EXACT, 'fresh'), $revision, 2, $audit)),
-            'replacement-exact', 'replacement-generated' => $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, 'other', new TransferReplacementIntentDTO($path === 'replacement-exact' ? ClaimIntentModeEnum::EXACT : ClaimIntentModeEnum::GENERATED, $candidate), $revision, 2, $audit)),
+            'transfer-current' => $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, $candidate, new TransferReplacementIntentDTO(ClaimIntentModeEnum::Exact, 'fresh'), $revision, 2, $audit)),
+            'replacement-exact', 'replacement-generated' => $engine->atomicTransfer(new AtomicTransferCommand($owner, $target, 'other', new TransferReplacementIntentDTO($path === 'replacement-exact' ? ClaimIntentModeEnum::Exact : ClaimIntentModeEnum::Generated, $candidate), $revision, 2, $audit)),
             default => throw new \RuntimeException('Unknown claim path.'),
         };
     }

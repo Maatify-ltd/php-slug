@@ -41,7 +41,7 @@ final class GeneratedFixtureProfile implements SlugProfileInterface
 
     public function canonicalizeLookup(string $decodedSegment): LookupCanonicalizationDTO
     {
-        return new LookupCanonicalizationDTO($this->key(), $decodedSegment, InputFormCanonicalityEnum::CANONICAL, Slug::fromProfile($this, $decodedSegment));
+        return new LookupCanonicalizationDTO($this->key(), $decodedSegment, InputFormCanonicalityEnum::Canonical, Slug::fromProfile($this, $decodedSegment));
     }
 
     public function assertCanonicalSlug(string $candidate): void

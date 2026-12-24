@@ -217,7 +217,16 @@ run_workflow() {
                 tests/System/Resolution/AvailabilityObservationSystemTest.php \
                 tests/System/Resolution/ReadCapabilitySystemTest.php \
                 tests/System/Resolution/PersistedAdmissionSystemTest.php \
-                tests/System/Resolution/PersistenceContractSystemTest.php
+                tests/System/Resolution/PersistenceContractSystemTest.php \
+                tests/System/Concurrency/CrossScopeContentionSystemTest.php \
+                tests/System/Transactions/PublicTransactionBoundarySystemTest.php \
+                tests/System/Transactions/ReservedPolicyTransactionLossSystemTest.php \
+                tests/Integration/Persistence/Transactions/PdoOwnedRollbackConfirmationTest.php \
+                tests/Integration/Persistence/Support/PdoDuplicateClassificationTest.php \
+                tests/Integration/Persistence/Support/PdoCapabilityProbeFailureTest.php \
+                tests/Integration/Persistence/Support/PdoSchemaProbeIdentityTest.php \
+                tests/Integration/Persistence/Support/PdoInsertedRowIdentityTest.php \
+                tests/Integration/Schema/PdoSchemaInstallTest.php
             ;;
         consumer)
             php tests/Consumer/run.php

@@ -18,12 +18,12 @@ final class SameBindingOwnershipClassifierTest extends TestCase
 
         foreach (RegistryRoleEnum::cases() as $role) {
             self::assertSame(
-                SameBindingDecisionEnum::REJECT_ASSIGNMENT,
-                $classifier->classify(OperationTypeEnum::ASSIGN_EXACT, $role),
+                SameBindingDecisionEnum::RejectAssignment,
+                $classifier->classify(OperationTypeEnum::AssignExact, $role),
             );
             self::assertSame(
-                SameBindingDecisionEnum::REJECT_ASSIGNMENT,
-                $classifier->classify(OperationTypeEnum::ASSIGN_GENERATED, $role),
+                SameBindingDecisionEnum::RejectAssignment,
+                $classifier->classify(OperationTypeEnum::AssignGenerated, $role),
             );
         }
     }
@@ -33,28 +33,28 @@ final class SameBindingOwnershipClassifierTest extends TestCase
         $classifier = new SameBindingOwnershipClassifier();
 
         self::assertSame(
-            SameBindingDecisionEnum::NATURAL_NO_OP,
-            $classifier->classify(OperationTypeEnum::CHANGE_EXACT, RegistryRoleEnum::CURRENT_CANONICAL),
+            SameBindingDecisionEnum::NaturalNoOp,
+            $classifier->classify(OperationTypeEnum::ChangeExact, RegistryRoleEnum::CurrentCanonical),
         );
         self::assertSame(
-            SameBindingDecisionEnum::RESTORE_HISTORICAL,
-            $classifier->classify(OperationTypeEnum::CHANGE_GENERATED, RegistryRoleEnum::HISTORICAL_CANONICAL),
+            SameBindingDecisionEnum::RestoreHistorical,
+            $classifier->classify(OperationTypeEnum::ChangeGenerated, RegistryRoleEnum::HistoricalCanonical),
         );
         self::assertSame(
-            SameBindingDecisionEnum::NATURAL_NO_OP,
-            $classifier->classify(OperationTypeEnum::ADD_ALIAS, RegistryRoleEnum::ACTIVE_ALIAS),
+            SameBindingDecisionEnum::NaturalNoOp,
+            $classifier->classify(OperationTypeEnum::AddAlias, RegistryRoleEnum::ActiveAlias),
         );
         self::assertSame(
-            SameBindingDecisionEnum::REACTIVATE_ALIAS,
-            $classifier->classify(OperationTypeEnum::REACTIVATE_ALIAS, RegistryRoleEnum::RETIRED_ALIAS),
+            SameBindingDecisionEnum::ReactivateAlias,
+            $classifier->classify(OperationTypeEnum::ReactivateAlias, RegistryRoleEnum::RetiredAlias),
         );
         self::assertSame(
-            SameBindingDecisionEnum::PROMOTE_ALIAS,
-            $classifier->classify(OperationTypeEnum::PROMOTE_ALIAS, RegistryRoleEnum::ACTIVE_ALIAS),
+            SameBindingDecisionEnum::PromoteAlias,
+            $classifier->classify(OperationTypeEnum::PromoteAlias, RegistryRoleEnum::ActiveAlias),
         );
         self::assertSame(
-            SameBindingDecisionEnum::REJECT_ALIAS_OPERATION,
-            $classifier->classify(OperationTypeEnum::CHANGE_EXACT, RegistryRoleEnum::RETIRED_ALIAS),
+            SameBindingDecisionEnum::RejectAliasOperation,
+            $classifier->classify(OperationTypeEnum::ChangeExact, RegistryRoleEnum::RetiredAlias),
         );
     }
 }

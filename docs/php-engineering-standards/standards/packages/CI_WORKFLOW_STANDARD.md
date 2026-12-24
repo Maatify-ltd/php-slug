@@ -3,7 +3,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-ci-workflow`
-- **Standard Version:** `7.0.0`
+- **Standard Version:** `10.3.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This document outlines the standard CI workflow architecture for reusable Composer artifacts in the Maatify ecosystem. It applies to standalone Composer packages and to an extractable Base Module Artifact Root when the check or service verifies that artifact as a reusable Package. It ensures a consistent, high-quality testing and static analysis baseline without coupling repository-specific values to this Standard.
@@ -43,11 +43,15 @@ The Harness gate MUST fail closed. Missing or incomplete setup, unavailable requ
 
 Repositories using change-relevance detection for an applicable Harness MUST configure it from that Harness's actual implementation. Changes to the consumer project, fixture, template, script, or other files that affect its verification MUST make the Harness relevant. This Standard does not define a universal Harness path list.
 
+Where the Harness scenario satisfies the conditions in the Testing Standard §3.4 for a single maintained scenario that covers multiple applicable obligations simultaneously, CI MAY count the same execution toward each satisfied obligation. This does not reduce any applicable required gate, applicable maintained coverage, or any other required gate under this Standard.
+
 ### 2.3 Affected Checks and Full Integration Gate
 
 After a small remediation or micro-fix, CI MAY run the affected checks selected by risk instead of repeating an expensive full matrix, provided all checks directly related to the changed contract still run. Risk-based selection MUST NOT remove evidence for the behavior, compatibility, or integration boundary changed by the fix.
 
 At a meaningful integration boundary, CI MUST run the full applicable verification set for the integrated change. Boundaries include closing a substantial Work Unit or Phase, moving an Integration Draft to its next stage when its changed contract is affected, final acceptance for the integration boundary, and changes that expand compatibility or integration behavior. The full set includes all applicable required quality, dependency, PHP-version, test, real-service, package, and workflow checks defined by this Standard.
+
+At ordinary integration (not release qualification under §2.4), the full applicable verification set is satisfied when all required evidence is complete and valid for the actual integrated state. A check's completed, passing CI result MAY be retained when its continued validity for the actual integrated state is demonstrably proven per DEC-033, covering the inputs that materially affect that check's verification — such as the actual tested tree/paths, scope, verification logic, relevant dependency graph, PHP/service versions, config/setup, event/ref semantics, and where applicable, security/advisory freshness. Any check whose inputs changed, whose validity for the actual integrated state cannot be proven, or which depends on a changed event or state MUST be re-run. A PASS result MUST NOT be claimed on SHA or tree-match alone, nor on a previous main PASS or executor report alone. If validity cannot be proven reliably through simple means within existing mechanisms, re-running the affected checks or the full applicable gate remains correct. This permission applies only where the existing CI and required gate can establish the retained result's continued validity fail-closed for the required state; a retained result MUST NOT be presented as valid when the CI result was cancelled, failed, missing, or had absent required setup, and a relevant check MUST NOT appear as skipped for the integrated state through the required gate. This permission does not alter §2.2, §2.5.4, or §16, and does not apply to release qualification under §2.4, which requires Full Applicable CI and Release Artifact Verification on the exact candidate main SHA and target.
 
 Repositories MAY organize their workflows into multiple files (e.g., separating `quality`/`static analysis`, `tests`, `integration`, and `dependency compatibility`).
 However, workflows MUST have:
@@ -80,21 +84,92 @@ This Standard owns qualification and CI evidence only. Tag and Release consumpti
 
 Before it becomes release-qualified or Tag/Release/Publish authorization is granted, the candidate release SHA for exact SemVer target `X` MUST pass **Release Artifact Verification** on that same SHA and target, in addition to Full Applicable CI. This gate is distinct from Full Applicable CI and from the runtime Consumer Verification Harness. It proves that the immutable package tree intended for distribution already satisfies the release-artifact presentation and Composer-distribution contracts owned by `LIBRARY_PRESENTATION_STANDARD.md` and `COMPOSER_PACKAGE_STANDARD.md`.
 
-The repository MUST provide a local command or command sequence with CI-equivalent verification semantics, documented and invoked through maintained repository-owned tooling. CI MUST record the exact target version, artifact SHA, command/gate outcome, and any required semantic review evidence. The verification MUST include, as applicable:
+The repository MUST provide a local command or command sequence with CI-equivalent verification semantics, documented and invoked through maintained repository-owned tooling. CI records the exact target version, artifact SHA, and automated command/gate outcome. The ordinary qualification/work record binds that result and the Lead's judgment to the same retained evidence; CI is not required to transport or record the Lead's acceptance. The verification MUST cover every release presentation obligation identified in [LIBRARY_PRESENTATION_STANDARD.md §20.2](LIBRARY_PRESENTATION_STANDARD.md#202-release-presentation-obligation-identifiers) under §2.5.1. This Standard does not restate those obligations. As part of `RP-FILES` and `RP-DIST`, it MUST also cover:
 
-- exact target identity and matching Composer package manifest;
-- README artifact identity and exact install target, with no stale previous-release identity and no false pre-publication availability claim;
-- CHANGELOG target allocation and `[Unreleased]` boundary, including the required undated target section before publication;
-- SECURITY lifecycle and support semantics that do not turn an RC into a Stable support commitment;
-- presence and distribution of every consumer/release-facing file required by the applicable package contract;
-- actual VCS/archive distribution behavior, including `composer.json` archive rules and `.gitattributes` export behavior where present; and
+- actual VCS/archive distribution behavior, including `composer.json` archive rules and `.gitattributes` export behavior where present, for both archives under §2.5.2; and
 - evidence that exclusions do not omit required artifact files or include prohibited secrets/development artifacts.
 
 When source-only canonical delivery is intended for exact target `X`, Release Artifact Verification MUST, before qualification, verify the applicable package-specific source-only Decision Record required by [COMPOSER_PACKAGE_STANDARD.md §26.1](COMPOSER_PACKAGE_STANDARD.md#261-source-only-canonical-consumer-delivery): it exists, is `ACTIVE` and indexed at the qualification boundary, Owner-approved, applies to the exact package, approved Composer channel/repository, and target/version scope, explicitly declares source-only intentional canonical delivery, and its approval/effective state predates the start of Release Artifact Verification and this target's qualification boundary. The retained immutable qualification evidence MUST identify the Decision ID, record path and immutable record reference (commit or equivalent), Decision and Index state at qualification, Owner approval/effective evidence, package identity, channel, version/applicability scope, qualification target, and candidate/release-qualified SHA. Missing, ambiguous, or late evidence MUST fail Release Artifact Verification; the target MUST NOT become release-qualified under a source-only delivery assumption. This pre-publication check verifies the existing policy/architecture declaration and applicable distribution contract; it MUST NOT claim to prove post-publication repository metadata or installation mode.
 
 Before Tag/Release/Publish authorization for target `X`, the source-only declaration MUST be re-evaluated against current applicable `ACTIVE` Decisions. If a materially applicable superseding Decision became authoritative after qualification but before that authorization, the release MUST be re-evaluated under the current governance; qualification-time evidence MUST NOT bypass the superseding policy. The affected verification and qualification MUST be repeated when that re-evaluation changes the applicable contract or evidence. A later Decision limited to future targets does not invalidate `X`'s qualification-time historical evidence.
 
-Deterministic structural facts SHOULD be automated by maintained tooling. Keyword/regex searches alone MUST NOT be the sole proof of release claims whose truth depends on document context; those claims require semantic review under `DOCUMENTATION_LIFECYCLE_STANDARD_AR.md`. A failed or incomplete check MUST block release qualification. Any content change to the release candidate after verification creates a new SHA and requires the applicable full verification and Release Artifact Verification on that exact SHA.
+A failed or incomplete check MUST block release qualification. Any content change to the release candidate after verification creates a new SHA and requires the applicable full verification and Release Artifact Verification on that exact SHA.
+
+#### 2.5.1 Verification and Acceptance
+
+Release Artifact Verification MUST cover every applicable `RP-…` obligation in [LIBRARY_PRESENTATION_STANDARD.md §20.2](LIBRARY_PRESENTATION_STANDARD.md#202-release-presentation-obligation-identifiers). Its minimum proof components are:
+
+| Identifier | Minimum components |
+|---|---|
+| `RP-MANIFEST`, `RP-FILES`, `RP-DIST`, `RP-CL-STRUCT` | `A` (mechanical) |
+| `RP-ID-TARGET`, `RP-INSTALL`, `RP-SEC-LIFECYCLE` | `A+B` (mechanical and semantic) |
+| `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | `B` (semantic) |
+
+The tool establishes required `A` facts deterministically; the Lead judges meaning in context for required `B` components. No semantic verdict is required for an `A`-only obligation. Missing, contradictory, mismatched, incomplete, or failing required mechanical evidence fails verification; semantic review cannot offset a mechanical failure. Keyword or regex searches alone MUST NOT establish contextual meaning.
+
+The verifier and its maintained documentation MUST make coverage and results for every applicable obligation reviewable. Existing commands, configuration, documentation, and work records MAY be used; a package verification profile or separate profile file is not required. A repository-owned invocation does not require reimplementing the verification engine for each library: a suitable existing implementation and maintained development tools MAY be used, and literal values and target identity MAY be derived from trusted existing inputs instead of copied into per-release settings. No specific tool, Kit, profile, schema, or configuration file is mandatory. `CENTRAL` results report conformance to this Standard. `LOCAL-POLICY` results remain separate, MUST NOT redefine or weaken central obligations, and block release only as provided by the package's applicable decision.
+
+#### 2.5.2 CHANGELOG and Archives
+
+The existing CHANGELOG contract in [LIBRARY_PRESENTATION_STANDARD.md §15](LIBRARY_PRESENTATION_STANDARD.md#15-changelog-presentation-standard) MUST be checked for exact target `X`, correct allocation, and absence of a premature publication date. The mechanical `RP-CL-STRUCT` check establishes that the exact undated target section is present in its required position and unique. The Lead reviews `RP-CL-SEMANTIC` allocation and the whole document's meaning, including apparent headings in examples; code examples MUST NOT be rejected solely for their form. A regex alone MUST NOT decide semantic correctness.
+
+As part of `RP-FILES` and `RP-DIST`, verification MUST check both `git archive` and `composer archive` for the exact SHA, including required files, prohibited secrets or development artifacts, and byte correspondence of release-facing files to the release-qualified tree. Exclusions MUST NOT omit required files or include prohibited content.
+
+Proof of the mechanical and semantic result for the same release-document content MAY be established once and reused for each copy proven byte-for-byte identical on the same exact target/SHA in the same verification context; the same content need not be re-analysed merely because it appears in both archives. Repeating that analysis is permitted but not required. Every archive MUST still be actually checked for the required and prohibited files, exclusions, content, identity, and correspondence. All mandatory `A`/`B` components, including `RP-CL-STRUCT`, remain required for the applicable content; a mismatch or missing required evidence blocks acceptance, and no semantic result overrides a mechanical failure.
+
+#### 2.5.3 Lead Acceptance Evidence
+
+The Lead MUST review the complete raw release-facing files and relevant verification evidence, determine semantic results for applicable `B` components, and verify Publication State and supported-line claims against their authoritative sources. No semantic verdict is required for an `A`-only obligation. The Lead records acceptance in the ordinary work record for the exact package, target `X`, and candidate SHA, with enough information to identify reviewed files and archives, their hashes, applicable semantic verdicts, verification results, and the specific acceptance evidence. Existing evidence MAY be referenced instead of copied. A separate record, required format, transport channel, credential, reviewer-designation Decision Record, or technical proof of reviewer identity or authority is not required.
+
+RAV MUST NOT pass until required mechanical checks have passed and the Lead has completed the semantic review and recorded acceptance. The Lead MUST NOT represent automated CI as having performed that judgment. The Lead reviews the actual evidence and its binding to the candidate, including required files, archive hashes, exact target/SHA, and publication/support state. Evidence for another candidate MUST NOT be substituted or reused. Missing, conflicting, changed, or mismatched evidence prevents qualification. Suspected tampering or loss of trust is handled under existing repository governance and security procedures; no reviewer-specific control system is introduced.
+
+Owner Release Authorization remains separate and follows qualification. The Owner's usual authorization for the exact qualified target and SHA applies to the retained qualification evidence, which binds acceptance to its immutable evidence reference (including exact SHA or content hashes as already recorded). It does not replace, complete, or cure missing acceptance evidence. No additional reviewer appointment, approval step, or hash-approval step is added.
+
+#### 2.5.4 Historical Artifact Checks After Publication
+
+After external Publication has been established, a repository MAY retain an archive check for the published exact version as a historical artifact check, including in the change that reconciles live default-branch documentation. Label the check as historical. Bind its CI and local invocation to the existing release tag, the independently recorded release-qualified SHA, the exact target, and the verifier contract applicable at qualification. Verify that the tag resolves to that SHA and that the verifier runs against the same checked-out SHA. A wrong or missing tag, wrong SHA, or checkout mismatch MUST fail before the verifier runs. Running the verifier from the pinned checkout is one implementation of this contract.
+
+Reconcile CI configuration, the documented local command, and the reference-guard regression tests together when moving the archive check to the historical reference. Keep each required merge check and Consumer Verification Harness on the actual PR integration or push SHA required by its contract. A required gate MUST continue to fail when any required check fails. Record the historical target, tag, qualified SHA, verifier reference and result independently of current integration evidence and of PAV under Section 2.6.
+
+For a newly selected release target, run required RAV on the actual candidate `main` SHA and exact target under Section 2.4. Historical evidence does not qualify the new target. Publication, tag immutability, and live documentation reconciliation remain governed by the Library Presentation Standard [§8.1.2](LIBRARY_PRESENTATION_STANDARD.md#812-release-artifact-identity-and-live-publication-presentation) and [§20.1](LIBRARY_PRESENTATION_STANDARD.md#201-release-integrity-and-curated-release-notes) and by `DEC-030`.
+
+##### Historical Reference Guard Example
+
+A neutral library has published `1.2.3`. Its live `main` records the publication date and active support state. The historical CI job checks out `refs/tags/v1.2.3` separately and supplies its configured ref as `RAV_REF` and its recorded qualification SHA as `RAV_SHA`. Obtain the SHA from retained qualification evidence independently of the tag lookup. Use the same step at the root of the pinned checkout in CI and locally. This example assumes a repository of regular tracked files and a checkout without additional local files. It disables Git object replacement for both the checks and the verifier, compares the actual files with the qualified Git blobs without checkout filters, and checks their executable state. The package-owned command takes the exact version and checked-out SHA.
+
+```bash
+set -euo pipefail
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_REPLACE_REF_BASE
+export GIT_NO_REPLACE_OBJECTS=1
+test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+expected_ref=refs/tags/v1.2.3
+test "${RAV_REF:?}" = "$expected_ref"
+test "$(git rev-parse --verify --quiet "$expected_ref^{commit}")" = "${RAV_SHA:?}"
+test "$(git rev-parse --verify 'HEAD^{commit}')" = "$RAV_SHA"
+checkout_changes="$(git status --porcelain --untracked-files=all --ignored=matching)"
+test -z "$checkout_changes"
+
+git ls-tree -r -z "$RAV_SHA" |
+  while IFS= read -r -d '' entry; do
+    metadata=${entry%%$'\t'*}
+    mode=${metadata%% *}
+    blob=${metadata##* }
+    path=${entry#*$'\t'}
+    test -f "$path"
+    test ! -L "$path"
+    test "$(git hash-object --no-filters -- "$path")" = "$blob"
+    case "$mode" in
+      100644) test ! -x "$path" ;;
+      100755) test -x "$path" ;;
+      *) exit 1 ;;
+    esac
+  done
+
+bash scripts/verify-release-artifact.sh 1.2.3 "$RAV_SHA"
+```
+
+The matching checkout reaches the verifier. A missing or incorrect tag, a SHA inconsistent with the tag, or live `main` in place of the historical checkout fails before invocation. Regression checks detect removal of either reference guard. A modified verifier or other qualified input also fails, even when Git status reports a clean checkout because of index flags or replacement refs. When `1.3.0` is selected for qualification, its required RAV uses the actual `main` candidate SHA and target `1.3.0`. The historical check and the current integration checks retain their separate references.
 
 ### 2.6 Published Artifact Verification
 
@@ -109,6 +184,10 @@ If the approved channel exposes no `dist` for exact version `X`, source verifica
 The actual installed package path MUST be checked for the complete applicable required-file set owned by [COMPOSER_PACKAGE_STANDARD.md §26](COMPOSER_PACKAGE_STANDARD.md#26-package-distribution-and-archive-safety), including all release-facing and consumer documentation required by that Standard and `LIBRARY_PRESENTATION_STANDARD.md`. Source-tree presence alone does not prove installed `dist` contents; missing required files, including files removed by archive/export rules, MUST fail Published Artifact Verification.
 
 This check is distribution identity/content evidence. It is not runtime Consumer Verification and MUST NOT replace, weaken, or be counted as the Testing Standard's Consumer Verification Harness. The repository MUST document and maintain a local invocation with equivalent semantics; a post-publication CI/manual gate MAY run that invocation and MUST retain exact version, resolved source/dist identity, installation mode, installed path/content evidence, and result. Publication integrity MUST remain NOT PASS when the runtime Harness passes but the installed artifact fails this check.
+
+Published Artifact Verification consumes the retained Release Artifact Verification evidence as immutable input: the release-qualified SHA, the target, the hashes of release-facing files in each archive, and the existing Lead acceptance evidence. Missing or inconsistent input means publication integrity is NOT PASS. When `dist` is installed, the expected qualified representation for comparison MUST be determined from the approved distribution channel and the retained qualification evidence before installation: the channel-served `dist` archive, such as a VCS/GitHub tag archive, or the Composer-built archive, as applicable. It MUST NOT be selected after the installation result by choosing whichever archive happens to match. Every installed release-facing file MUST match that channel-matching qualified representation; an absent, ambiguous, or unqualified reference MUST fail. Existing evidence for the required hashes MAY be used, including the qualified `composer archive`, when those hashes match the channel-corresponding qualified distribution; a different archive name or source alone does not require a second comparison record, reference, or operation. The observed installation mode, exact package/target/SHA identity, required files, content correspondence, and retained evidence for both archives remain binding. Under the source-only exception, every required file MUST match its blob in the release-qualified tree, and the archive-reference rule does not apply. When they match, the release presentation obligations are satisfied by reference to Release Artifact Verification. PAV does not perform a new semantic review, does not evaluate the live default-branch state, and does not re-qualify the version.
+
+When PAV is NOT PASS, the cause is recorded. A distribution-channel fault, such as metadata, a cache, a mirror, or repository configuration, with the qualified content intact, is corrected in the channel and PAV is repeated, without a new release. A fault in the published immutable content requires a new exact release under §2.7. While the cause is undetermined, the result remains NOT PASS.
 
 Publication State is the current external resolvability/installability fact owned by `LIBRARY_PRESENTATION_STANDARD.md`; PAV is integrity evidence about the published version and does not own Publication State. PAV PASS means publication-integrity evidence PASS; PAV FAIL means publication integrity NOT PASS. When availability remains independently proven, the version remains Published despite an integrity failure. When PAV exposes credible evidence contradicting current availability, it MUST trigger re-verification under the canonical Publication-State contract. The operational determination remains `RE-VERIFY` pending that result; PAV alone MUST NOT imply either Published or Unpublished. PAV failure MUST NOT move/retag the version or suppress synchronization required by a stale static live claim. If no static current/live claim became stale, no content synchronization is required solely for freshness. Live presentation semantics and ownership are defined by `LIBRARY_PRESENTATION_STANDARD.md`; this Standard does not redefine them.
 
@@ -212,18 +291,18 @@ A repository MAY run a separate compatibility job with an older Composer release
 
 ## 6. Dependency Compatibility
 
-Reusable libraries MUST validate both ends of their declared dependency constraints.
+Reusable libraries—including those that track `composer.lock`—MUST validate both ends of their declared dependency constraints with applicable behavioral, static, and test verification on the resolved graphs (not resolution alone).
 
 ### Latest-compatible dependencies
-A normal compatible dependency-resolution job MUST be executed.
+A normal compatible dependency-resolution job MUST be executed against the **effective actual PHP platform** for each applicable PHP minor in the matrix (so `config.platform.php` does not mask newer compatible dependencies within the same minor or across minors; for example, unsetting `platform.php` in an ephemeral CI workspace is one permitted mechanism), followed by the applicable static and test verification on that resolved graph (retaining existing matrix/test coverage without imposing redundant universal job expansion). For a repository that tracks `composer.lock`, this resolution and verification MUST run in an isolated/disposable workspace so the tracked `composer.lock` is never modified, alongside the tracked-lock `composer install` and real platform verification under §5.
 
 ### Lowest-supported dependencies
-On the minimum supported PHP version, CI MUST run an appropriate resolution such as:
+On the minimum supported PHP version, CI MUST run an appropriate resolution against the package's declared technical minimum platform (for example in a disposable workspace when `composer.lock` is tracked) such as:
 ```bash
 composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
 ```
-Then run the relevant static and test checks.
-Note that `composer update --prefer-lowest --prefer-stable` tests the lowest resolved bounds but does not guarantee compatibility with every version within the range. The lowest-dependency job MUST NOT silently pass through `continue-on-error`, `allow-failure`, or `|| true`. If a package cannot support its declared lower bounds, the dependency constraint MUST be corrected.
+Then run the relevant static and test checks on that resolved graph.
+Note that `composer update --prefer-lowest --prefer-stable` tests the lowest resolved bounds but does not guarantee compatibility with every version within the range, and Composer dependency resolution alone is not behavioral compatibility evidence; applicable static analysis and test suites MUST pass on both the lowest-resolved and latest-resolved graphs. The lowest-dependency job MUST NOT silently pass through `continue-on-error`, `allow-failure`, or `|| true`. If a package cannot support its declared lower bounds, the dependency constraint MUST be corrected.
 
 ## 7. PHP Version Compatibility
 
@@ -245,21 +324,21 @@ Rules:
 * Packages owning database/service behavior MUST run applicable deterministic Integration coverage on the minimum and latest supported PHP versions unless the package supports only one PHP minor.
 * Matrix `fail-fast` SHOULD be disabled so all compatibility failures are visible.
 
-### 7.1 PHP Security Patch Floor Verification
+### 7.1 PHP Interpreter Verification
 
-The per-minor PHP security patch floors are owned exclusively by [COMPOSER_PACKAGE_STANDARD.md §15.1.1](COMPOSER_PACKAGE_STANDARD.md#1511-php-security-patch-floors). This Standard owns only their CI verification and MUST NOT restate or redefine them. This section concerns PHP interpreter version eligibility only; it does not impose Host, SAPI, server, or `php.ini` configuration.
+This section owns verification of the actual PHP interpreter used by package-qualifying lanes. It establishes technical compatibility evidence, not a security certification of any runtime environment. It does not impose Host, SAPI, server, or `php.ini` configuration.
+
+A PHP security patch floor, an official PHP security advisory, and the upstream support status of a PHP branch (including end-of-life) are not conditions for reusable-package CI, Release Qualification, Owner Release Authorization, or Publication. The project that owns the runtime selects and updates its interpreter and owns that security policy. The PHP minors to test follow the declared constraint under §7. Dependency auditing (§§5.1, 9) and workflow and supply-chain hardening (§12) are unaffected.
 
 Rules:
 
-* For every claimed supported PHP minor that has a floor, every CI job that executes the package on that minor MUST verify, after PHP setup and before running package checks, the actual installed interpreter patch (for example from `PHP_VERSION_ID`) against that minor's floor, and MUST fail closed when it is lower or cannot be determined.
-* A job used to qualify a supported Stable PHP minor MUST verify the actual interpreter is a Stable patch. A PHP Alpha, Beta, or RC run may provide exploratory evidence.
-* The actual installed patch MUST be recorded in the job output. A matrix label, a `php-version` setup input such as `8.4`, or the job name is not evidence of the installed patch.
-* A passing test suite on an interpreter below its minor's floor MUST NOT count as verification of that minor and MUST NOT be accepted as package acceptance.
-* CI MUST run `composer validate --strict` and `composer check-platform-reqs` under §5. Platform verification MUST NOT rely on `config.platform.php`, `--ignore-platform-reqs`, or any other emulated or ignored platform setting as evidence of the real interpreter.
-* For a package governed by COMPOSER_PACKAGE_STANDARD.md §15.1.1, CI MUST include a deterministic constraint-boundary verification of its declared `require.php`, using Composer's own constraint semantics, with a local invocation under §2.1. For each admitted minor with a canonical floor, it MUST prove acceptance at the floor and rejection immediately below it. Where forward eligibility is declared, it MUST prove that Composer accepts a representative forward version within the declared range and rejects versions beyond the declared compatibility boundary. A simulated future version provides constraint evidence only.
-* Negative boundary cases MUST be proven by simulating the version through the constraint parser or an equivalent non-executing mechanism. CI MUST NOT require running, installing, or provisioning an interpreter below a floor to prove rejection.
-* For an admitted Stable minor without a canonical floor, before any subsequent package release admitting it or claiming it as supported, verify the actual interpreter version against official security evidence under Composer §15.1.1 and run the applicable matrix under §7. Record the interpreter version, official evidence, and successful compatibility results. Fail qualification if the security evidence or required compatibility coverage is missing. Existing published compatibility remains governed by its own release boundary.
-* A change to a §15.1.1 floor takes effect for CI only through a revision of the Standards; a repository MUST NOT lower or waive a floor through workflow configuration.
+* In every applicable package-qualifying lane (whether on a claimed supported minor or a forward-eligible minor), CI MUST verify the actual installed interpreter after PHP setup and **before** executing package checks, failing closed if it cannot be determined.
+* A lane used to qualify a supported Stable PHP minor MUST verify the actual interpreter is a Stable patch. Explicitly non-qualifying exploratory prerelease runs (Alpha, Beta, RC, Dev) and central tooling/governance validation lanes are preserved and are not forced into package release qualification.
+* The actual installed patch and the gate outcome MUST be recorded in the job output. The patch identifies the interpreter that was tested; it is not a security condition. A matrix label, a `php-version` setup input such as `8.4`, or the job name is not evidence of the installed patch.
+* Before any subsequent release admitting a forward-eligible minor that has reached Stable, and before any support claim for it, the applicable qualifying lanes MUST record the interpreter version and compatibility results. Qualification fails if required compatibility coverage is missing, subject only to the documented exceptions permitted by §7.
+* CI MUST run `composer validate --strict` and `composer check-platform-reqs` under §5 against the effective actual PHP platform. Platform verification MUST NOT rely on `config.platform.php`, `--ignore-platform-reqs`, or any other emulated or ignored platform setting as evidence of the real interpreter.
+* CI MUST include a deterministic, non-executing Composer technical boundary check of the package's declared `require.php` using Composer's own constraint semantics, proving that Composer accepts the declared technical minimum/supported minors (including any justified disjoint technical boundaries and any declared forward range) and rejects versions below the declared technical minimum or outside the declared compatibility boundary. Security policy does not mandate rejection of any version by `require.php`, and proving rejection does not require installing or running a rejected interpreter.
+* Historical release qualification evidence remains immutable.
 
 ## 8. Mandatory Baseline Quality Checks
 
@@ -277,7 +356,7 @@ The standard MUST require, where applicable:
   * MUST NOT use inline suppressions merely to make CI pass.
 * **Code style**: When a supported formatter configuration (e.g., `.php-cs-fixer.php`) exists, CI MUST run a non-mutating check (e.g., `vendor/bin/php-cs-fixer fix --dry-run --diff`). CI MUST NEVER rewrite and commit formatting automatically during a required verification job.
 * **Whitespace verification**: CI MUST detect and fail on applicable whitespace defects such as trailing whitespace, malformed whitespace introduced in tracked text/source files, or equivalent repository-specific whitespace integrity failures. A canonical Git-aware verification such as `git diff --check` MAY be documented as an accepted/basic mechanism where appropriate, provided it works correctly for the actual comparison context. This must be treated as a real required quality check, separate from generic code-style formatting.
-* **Complete maintained applicable test suite**: CI MUST run the complete maintained test suite using the repository's actual test runner and tooling. Where separate Unit, Regression, and Integration suites exist, each MUST run explicitly. A runner failure MUST fail CI deterministically; a missing required runner, configuration, dependency, or setup MUST fail closed.
+* **Complete maintained applicable test suite**: CI MUST run the complete maintained test suite using the repository's actual test runner and tooling. Where separate Unit, Regression, and Integration suites exist, all applicable maintained coverage MUST be executed and its result verified fail-closed; where a single maintained scenario satisfies the evidence requirements of multiple applicable suites under Testing Standard §3.4 conditions, joint execution satisfies the obligation for each simultaneously without requiring a separate runner invocation per suite name, and applicable maintained coverage and proof obligations are not reduced. A runner failure MUST fail CI deterministically; a missing required runner, configuration, dependency, or setup MUST fail closed.
 * **PHP example syntax and static validation**: Every PHP example MUST pass syntax validation and the applicable static validation.
 * **Standalone example smoke execution**: Every standalone runnable example MUST execute successfully using the repository's production autoload and maintained runtime path.
 * **Database/service examples**: A standalone example that depends on a database or service MUST use the repository-owned Integration infrastructure when one exists. CI MUST NOT create a new Docker Compose contract merely to validate an example.
@@ -509,10 +588,10 @@ Any applicable reusable Composer artifact in the Maatify ecosystem MUST verify t
 * [ ] minimum supported PHP is tested
 * [ ] latest supported PHP is tested
 * [ ] every currently released PHP minor covered by the declared constraint is tested or has an explicit documented architectural exception
-* [ ] every job on a PHP minor that has a floor verifies and records the actual installed PHP patch and fails closed below that floor, without relying on matrix labels or setup inputs
-* [ ] for a package governed by Composer §15.1.1, a deterministic constraint-boundary check proves each applicable floor accepted and the patch below it rejected, and checks any declared forward range without executing a vulnerable interpreter
-* [ ] every job qualifying a supported Stable PHP minor verifies that the actual interpreter is a Stable patch
-* [ ] before a subsequent release admits a Stable PHP minor without a canonical floor, or the package claims support for it, qualification records the actual interpreter version, applicable official PHP security evidence, and successful compatibility checks under §7.1
+* [ ] every applicable package-qualifying lane verifies and records the actual installed PHP patch before executing package checks, and fails closed when the interpreter cannot be determined, without relying on matrix labels or setup inputs
+* [ ] a deterministic, non-executing Composer technical boundary check proves `require.php` accepts declared technical bounds (including any justified disjoint technical boundaries and any forward range) and rejects versions below the declared technical minimum or outside the compatibility boundary, without executing a rejected interpreter
+* [ ] every lane qualifying a supported Stable PHP minor verifies that the actual interpreter is a Stable patch (preserving non-qualifying exploratory prereleases and central tooling lanes)
+* [ ] both lowest-resolved and latest-resolved dependency graphs pass applicable static/test verification (preserving tracked-lock immutability via isolated resolution when `composer.lock` is tracked)
 * [ ] workflow files pass linting when workflows exist
 * [ ] every externally sourced GitHub Action and external reusable workflow is pinned to an immutable full commit SHA
 * [ ] downloaded CI tools and validators use a documented integrity-verifiable installation policy where downloaded tools exist
@@ -524,12 +603,48 @@ Any applicable reusable Composer artifact in the Maatify ecosystem MUST verify t
 * [ ] package-created service/database state is cleaned up where Integration tests create such state
 * [ ] every applicable required gate has a documented local invocation with the same verification contract as its CI invocation
 * [ ] a required Consumer Verification Harness runs as a fail-closed gate, preserves clean-state repeatability, and is included in the stable aggregate gate when relevant
-* [ ] meaningful integration boundaries run the full applicable verification set, while reduced runs still include every check tied directly to a changed contract
-* [ ] Release Artifact Verification passes on the exact SHA and target before release qualification, with local/CI-equivalent invocation and semantic review where needed
-* [ ] Published Artifact Verification uses an isolated clean Composer environment, proves actual source/dist installation mode, inspects the actual delivered artifact and complete required-file set, and retains exact identity/reference/content evidence independently of the Consumer Verification Harness
+* [ ] meaningful integration boundaries complete the full applicable required verification evidence for the integrated state; at ordinary integration, retained checks have demonstrably continuing validity per DEC-033 for the actual integrated state while all checks with changed inputs or unproven validity are re-run; if validity cannot be proven reliably through simple existing means, re-run the affected or full applicable gate; reduced runs include every check tied directly to a changed contract; release qualification requires Full Applicable CI on the exact candidate main SHA
+* [ ] Release Artifact Verification passes on the exact SHA and target before release qualification, with local/CI-equivalent invocation, reviewable coverage of every applicable `RP-…` identifier, both archives, and recorded Lead acceptance
+* [ ] the Lead directly reviewed the applicable release-facing content and evidence, recorded required `B` semantic verdicts and acceptance bound to the exact candidate evidence, and Owner Release Authorization applies to the exact qualified SHA
+* [ ] Any retained historical archive check is tied to its existing tag, exact qualified SHA and verifier contract, with fail-closed reference guards and local parity; required integration and new release qualification use their respective exact SHAs
+* [ ] Published Artifact Verification uses an isolated clean Composer environment, proves actual source/dist installation mode, inspects the actual delivered artifact and complete required-file set, compares installed release-facing files with the channel-matching qualified representation when `dist` is installed or with tree hashes under the source-only exception, and records whether a failure is a channel fault or a content fault, and retains exact identity/reference/content evidence independently of the Consumer Verification Harness
 * [ ] an already-published exact version is never retagged or silently replaced as a content correction
 
 ## 20. Version History
+
+### `10.3.0`
+
+- Issue #280 (`DEC-076`): remove the PHP interpreter security conditions from reusable-package CI and release qualification. §7.1 (renamed *PHP Interpreter Verification*) and the checklist no longer require a security patch floor, official security evidence for a minor without a floor, rejection of end-of-life branches, or security-policy freshness before release. Retained at the same strength: verification of the actual interpreter before package checks, Stable-only qualification, recording of the installed patch, compatibility coverage of a forward-eligible Stable minor, `composer validate --strict`, `composer check-platform-reqs`, the technical boundary check, and the requirements of §§5.1, 6, 7, 9, and 12.
+- `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor): obligations are removed and none is added, so CI that complied with `10.2.0` remains compliant.
+- The link to the PHP Runtime Security Standard in the `10.0.0` entry below is now plain text, because package-only consumers no longer pin that file. The recorded wording is otherwise unchanged. `EDITORIAL / NO_CONTRACT_CHANGE`.
+- Frozen Version Baseline `10.2.0` (exact artifact blob `d620065fc40c426666958816591881345821ef95`, proven by a completed VALID consumer Upgrade at upstream Adoption Commit `9dcad5d50792a52ae3855c3c015efd92e7ecc81c`; identity withheld per `DEC-042`). Calculated once from this baseline: Minor → Mutable Candidate `10.3.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `10.2.0`
+
+- Issue #239: clarify that a repository-owned RAV invocation may reuse a suitable existing verifier implementation and maintained development tools without reimplementing the engine, and does not require a specific tool, Kit, profile, schema, or configuration file; allow the mechanical and semantic proof of the same release-document content to be established once and reused for each copy proven byte-for-byte identical on the same exact target/SHA and verification context, while every archive is still actually checked for required/prohibited files, exclusions, content, identity, and correspondence and all mandatory `A`/`B` components, including `RP-CL-STRUCT`, remain required. Bind PAV installed-`dist` comparison to the qualified representation that the approved channel actually delivers (the channel-served `dist` archive, such as a VCS/GitHub tag archive, or the Composer-built archive) when `dist` is installed; the expected reference is determined from the channel and qualification evidence before the installation result, not by selecting whichever archive matches afterwards. Existing evidence for the required hashes MAY be reused when those hashes match the channel-corresponding qualified distribution; a different archive name or source alone does not require a new comparison record or operation. The source-only exception remains on the existing contract without additional archive conditions. Prior PAV evidence that applied one archive reference and proved the required hash correspondence remains compliant: `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Issue #242 (`F242-01`, `F242-02`): (1) §2.2: where a Harness scenario satisfies Testing Standard §3.4 conditions for a single scenario covering multiple applicable obligations simultaneously, CI MAY count the same execution toward each satisfied obligation; this does not reduce any applicable required gate or maintained coverage. (2) §2.3: at ordinary integration (not release qualification under §2.4), a check's completed, passing CI result MAY be retained when its continued validity is demonstrably proven per DEC-033, covering the inputs that materially affect that check's verification; any check with changed inputs or unproven validity MUST be re-run; PASS MUST NOT be claimed on SHA/tree-match or previous main PASS/executor report alone; this permission applies only where the existing CI and required gate can establish the retained result's continued validity fail-closed, and a relevant check MUST NOT appear as skipped through the required gate; this does not alter §2.2, §2.5.4, or §16; if validity cannot be proven reliably through simple existing means, re-running remains correct; release qualification under §2.4 is an explicit exception. (3) §8: change "each MUST run explicitly" to all applicable maintained coverage being executed and verified fail-closed; joint execution of a single maintained scenario satisfying multiple suite evidence requirements under Testing Standard §3.4 satisfies each obligation simultaneously without requiring separate invocation per suite name, without reducing applicable maintained coverage. (4) §19 checklist updated to reflect the ordinary integration evidence-completeness requirement. Implementations compliant with the prior text remain compliant. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Frozen Version Baseline `10.1.0` (exact artifact blob `10b3cecb01346db9de9a584bd4bf0e0e1b7feb37`, proven by a completed VALID consumer Adoption at upstream Adoption Commit `14505abd4e3790a02c0e0830aa3bd273ebbc0e70` (identity withheld per `DEC-042`)): cumulative changes Issue #239 Minor + Issue #242 Minor → highest impact Minor → Mutable Candidate `10.2.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `10.1.0`
+
+- Issue #231 removes the mandatory verification profile and reviewer-proof mechanisms while retaining exact-target qualification, the minimum mechanical/semantic coverage, archive checks, ordinary Lead acceptance, and PAV integrity. Prior-compliant implementations remain compliant: `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Owner-confirmed protected baseline: `10.0.0`, artifact blob `52ffc7124f6f0244e0ca7f2e64d7781ac84ab78a` at snapshot `028ae948ee1750d7ecb212991dd70049cd42d079`; resulting candidate `10.1.0`. This records the Owner's baseline direction and does not assert an unavailable Completed VALID Adoption or formal Freeze record. No Owner Version Finalization, release, or consumer Upgrade is claimed.
+
+### `10.0.0`
+
+- Issue #229 (`DEC-064`): decouple CI security qualification from `require.php` security rejections. Reference PHP Runtime Security Standard (`std-php-runtime-security`) as the exclusive canonical owner of per-minor security patch floors in §7.1; require latest-compatible dependency jobs on all applicable PHP minors to resolve against the effective actual PHP platform while preserving §6 lowest/latest coverage for all reusable libraries (including tracked-lock libraries via isolated resolution without modifying tracked `composer.lock`); and bind release qualification/authorization/publication to the security-policy freshness contract in `PHP_RUNTIME_SECURITY_STANDARD.md` §4. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Owner-approved transition (`#issuecomment-7295467573`) protecting adopted `9.0.0` (exact baseline blob `9544d35b016432594fc6a48301cc27f99c9e4232` treated conservatively as used per Owner direction, without fabricating an unverified Frozen Baseline record): `9.0.0` → `10.0.0`.
+
+### `9.0.0`
+
+- Issue #220 (`DEC-063`): §2.5 references the obligation identifiers in `LIBRARY_PRESENTATION_STANDARD.md` §20.2 instead of restating presentation obligations, and adds §2.5.1–§2.5.6. These cover minimum proof modes as sets of required components (`A`, `A+B`, `B`), with a fail-closed gate in which a missing or inconclusive required `A` component fails, and no semantic override of a mechanical failure. They also cover a mandatory package verification profile that maps each identifier exactly once, may add but never replace a component, checks each declared literal block byte-for-byte and once, records no result, and keeps `CENTRAL` and `LOCAL-POLICY` results separate, with local blocking only by package decision. Semantic review covers each document in full. They also cover a CHANGELOG proof rule on the declared carrier, checks on both release archives, and a Semantic Review Record whose authenticity, integrity, authority, binding (including an independently verified qualification state), and non-substitution are complete at Release Artifact Verification, each proven by the method its Decision Record declares. The Owner Release Authorization pins the accepted record. Reviewer authority comes from an Owner-approved Decision Record in the candidate's first parent, and independence is measured against the reviewed change. A compromise is recorded with its reason and window and handled differently before and after Publication. Before Publication, recovery is a new attempt by an unaffected reviewer designated in the original first parent, or a new candidate SHA. §2.6 Published Artifact Verification consumes the qualified evidence, does not re-review or re-qualify, and records a failure as a channel fault or a content fault. A previously compliant Release Artifact Verification can become non-compliant. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen Version Baseline `8.0.0`, exact artifact blob `3b25319ac4bbc7900a9964cf59e94526e72fee4c`, proven by a completed VALID consumer Adoption at upstream Adoption Commit `88059312fe18b845e345d1b2b6d3042376e93c73` (identity withheld per `DEC-042`). The calculation is made once from this baseline: Major → Mutable Candidate `9.0.0`. No Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `8.0.0`
+
+- [Issue #219](https://github.com/Maatify-ltd/php-engineering-standards/issues/219): require exact historical release references, fail-closed checkout guards and coordinated CI/local/test reconciliation when retaining archive verification after Publication. A historical check previously bound to live `HEAD` can require a change. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major class).
+- Frozen baseline `7.0.0`, artifact blob `d1fca42e0d289a1125ed902d6c1d3223f766661f` at completed VALID Adoption Commit `c1dbb2da062a35c45638abf2bcb2ae210140eb5d`. The cumulative calculation yields Mutable Candidate `8.0.0`.
+- The Project Owner [approved Version Finalization at `8.0.0`](https://github.com/Maatify-ltd/php-engineering-standards/pull/218#issuecomment-7247363905) on 2026-11-29 for reviewed head `0199af210db367eb5368ea8e758b259e07964f61`.
 
 ### `4.0.0`
 

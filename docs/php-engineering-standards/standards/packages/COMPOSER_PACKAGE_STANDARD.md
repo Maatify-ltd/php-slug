@@ -5,7 +5,7 @@
 ## Standard Metadata
 
 - **Standard ID:** `std-composer-package`
-- **Standard Version:** `7.0.0`
+- **Standard Version:** `11.1.0`
 - **Standard Version Format:** `MAJOR.MINOR.PATCH`
 
 This document defines the canonical Composer manifest contract represented by `composer.json` for standalone, reusable PHP libraries in the Maatify ecosystem.
@@ -143,14 +143,15 @@ Rules for those fields govern the library repository while it is being developed
 Templates in this Standard use the following placeholders:
 
 - `{PACKAGE_SLUG}`: The Composer package name segment after `maatify/`.
-- `{REPOSITORY_SLUG}`: The repository name inside the Maatify organization.
+- `{GITHUB_REPOSITORY}`: The full GitHub repository identity in `owner/name` form for the actual repository.
+- `{REPOSITORY_SLUG}`: The repository name segment (repository slug) for the actual repository.
 - `{PACKAGE_DISPLAY_NAME}`: The human-readable library name.
 - `{PACKAGE_DESCRIPTION}`: A concise and technically accurate package description.
 - `{ROOT_NAMESPACE}`: The PSR-4 root namespace without the final separator.
 - `{TEST_NAMESPACE}`: The test namespace root without the final separator; normally `{ROOT_NAMESPACE}\Tests`.
 - `{MINIMUM_PHP_VERSION}`: The minimum supported PHP minor, such as `8.4`.
-- `{PHP_REQUIRE_CONSTRAINT}`: The complete `require.php` constraint resolved under §15.1, such as `>=8.4.27 <8.5.0 || >=8.5.12 <9.0.0` for a package with a PHP 8 forward range.
-- `{MINIMUM_PHP_PATCH_VERSION}`: The lowest PHP patch version admitted by `{PHP_REQUIRE_CONSTRAINT}` (the security patch floor of the lowest supported minor under §15.1.1), such as `8.4.27`.
+- `{PHP_REQUIRE_CONSTRAINT}`: The complete technical `require.php` constraint resolved under §15.1, such as `^8.4` for a package with a PHP 8 forward range.
+- `{MINIMUM_PHP_PATCH_VERSION}`: The lowest concrete PHP version admitted by `{PHP_REQUIRE_CONSTRAINT}` for technical minimum-platform dependency resolution under §23.3, such as `8.4.0` for `^8.4`.
 - `{LICENSE_VALUE}`: The approved Composer license value, including `proprietary` for an approved proprietary license.
 - `{PRIMARY_DOMAIN_KEYWORD}`: The main searchable domain term for the library.
 - `{RUNTIME_EXTENSION_NAME}`: A directly used runtime PHP extension name without the `ext-` prefix.
@@ -351,7 +352,7 @@ Keywords SHOULD be ordered logically:
 The canonical form is:
 
 ```json
-"homepage": "https://github.com/Maatify/{REPOSITORY_SLUG}"
+"homepage": "https://github.com/{GITHUB_REPOSITORY}"
 ```
 
 Rules:
@@ -436,8 +437,8 @@ The canonical minimum block is:
 
 ```json
 "support": {
-  "issues": "https://github.com/Maatify/{REPOSITORY_SLUG}/issues",
-  "source": "https://github.com/Maatify/{REPOSITORY_SLUG}"
+  "issues": "https://github.com/{GITHUB_REPOSITORY}/issues",
+  "source": "https://github.com/{GITHUB_REPOSITORY}"
 }
 ```
 
@@ -445,7 +446,7 @@ Rules:
 
 - `issues` MUST point to the current repository issue tracker.
 - `source` MUST point to the current repository.
-- Repository casing MUST use `Maatify`.
+- The homepage, `issues`, and `source` URLs MUST use the actual GitHub repository identity, including its owner and repository casing.
 - Public issue tracking MUST NOT be presented as the channel for private vulnerability disclosure.
 - A `security` URL SHOULD be added when a stable absolute policy URL exists:
 
@@ -555,43 +556,27 @@ The canonical form is:
 "php": "{PHP_REQUIRE_CONSTRAINT}"
 ```
 
-For a new package supporting PHP 8.4 and 8.5 with forward Composer
-eligibility inside PHP 8, the current floors allow this form:
+For a new package supporting PHP 8.4 with forward Composer eligibility inside PHP 8, a neutral candidate example is:
 
 ```json
-"php": ">=8.4.27 <8.5.0 || >=8.5.12 <9.0.0"
+"php": "^8.4"
 ```
+
+This example is not a mandatory syntax for every package, nor does it establish verified support or runtime security qualification for every patch or minor.
 
 Rules:
 
-- For new Maatify PHP libraries and modules, the oldest supported minor MUST be genuinely supported and MUST be PHP 8.4 or later.
-- For each admitted minor with a floor in §15.1.1, the constraint MUST reject every patch below that floor. Use separate ranges where necessary to preserve those exclusions. Forms such as `^8.4`, `^8.4.27`, or `>=8.4` do not satisfy the current floors.
-- A package MAY declare forward Composer eligibility within a supported PHP major. A minor's absence from the floor table MUST NOT, on its own, require an upper bound at that minor. A package MAY retain a narrower range for a demonstrated incompatibility or a documented compatibility scope. Forward eligibility does not cross a PHP major boundary without an explicit package compatibility decision.
-- Composer eligibility is the public install-time range. It does not establish security qualification or tested support for a future minor. Once a forward-eligible minor reaches Stable, any subsequent package release admitting it MUST verify it under the CI Workflow Standard. A package MUST verify a minor before claiming it as supported. A PHP prerelease MUST NOT count as production Stable qualification.
-- Existing published packages MUST retain their declared compatibility until their own approved release boundary authorizes a change. This Standard does not rewrite published artifacts or require any particular constraint syntax.
-- Outside security floors, the minimum MUST NOT be raised merely because a developer uses a newer local interpreter. Any bound MUST reflect the package's documented compatibility scope.
-- README and CI MUST distinguish the Composer eligibility range from the minors verified as supported. The constraint governs PHP interpreter eligibility. Host runtime, SAPI, server, and `php.ini` configuration are outside the Composer manifest contract.
-
-#### 15.1.1 PHP Security Patch Floors
-
-This section is the single canonical source of the per-minor PHP security patch floors for `std-composer-package` and for `std-ci-workflow`, which verifies them. Other Standards and documents MUST reference it and MUST NOT restate a separate minimum.
-
-| PHP minor | Minimum accepted patch | Rejected |
-|---|---|---|
-| 8.4 | 8.4.27 | 8.4.0 through 8.4.26 |
-| 8.5 | 8.5.12 | 8.5.0 through 8.5.11 |
-
-Basis: the official `php.net` security releases PHP 8.4.27 and PHP 8.5.12 published on 21 October 2026. A later advisory that is not accompanied by a released corrected patch does not create a floor and MUST NOT be encoded as one.
-
-A floor changes only by a revision of this Standard backed by an official
-`php.net` release. A minor absent from the table has no canonical numeric
-floor. Its Stable releases may be eligible under §15.1. Before qualifying a
-release on such a minor, verify the actual Stable patch against applicable
-official PHP security advisories and corrected releases for that branch, then
-run the applicable compatibility checks. Record the PHP version and official
-evidence. A higher version number alone does not establish coverage of fixes
-made in an earlier branch. Package evidence does not create or override a
-canonical floor.
+- `require.php` expresses the package's **technical PHP compatibility** (actual PHP syntax, API, and dependency requirements and documented support scope), not central interpreter security patch updates.
+- For new Maatify PHP libraries and modules, the oldest supported minor MUST be genuinely supported and MUST be PHP `8.4` or later.
+- A package MAY declare a higher technical patch minimum (for example `>=8.4.5 <9.0.0` or `^8.4.5`) only when justified by a documented technical reason in code, PHP API, dependencies, or a required behavior fix.
+- PHP 32-bit is outside the default supported and verified platform scope unless explicitly included in the product's approved support scope. This exclusion alone does not require a `php-64bit` constraint in Composer.
+- A package MAY declare forward Composer eligibility within a supported PHP major where its contract permits. A package MAY retain a narrower range for a demonstrated incompatibility or a documented compatibility scope. Forward eligibility does not cross a PHP major boundary without an explicit package compatibility decision.
+- A change to a central PHP interpreter security policy MUST NOT automatically require narrowing `require.php` or rewriting existing or published packages.
+- Composer install-time eligibility, actual verified support, and runtime security qualification are three distinct claims. Composer eligibility is the public install-time technical range only; it does not establish runtime security qualification or verified support for a patch or minor. Once a forward-eligible minor reaches Stable, any subsequent package release admitting it MUST verify it under [CI Workflow Standard](CI_WORKFLOW_STANDARD.md) (subject only to permitted CI §7 documented architectural exceptions for intermediate minors, without narrowing public Composer eligibility merely because a minor is not yet qualified). A package MUST verify a minor before claiming or advertising it as supported; an eligible, unverified minor (including an intermediate minor with a documented CI §7 exception) MUST NOT be claimed as verified-supported. A PHP prerelease MUST NOT count as production Stable qualification.
+- PHP interpreter security policy belongs to the project that owns the runtime. It is not a condition of a reusable package's Composer eligibility, CI, or release qualification. Automated CI and release qualification are governed by [CI Workflow Standard](CI_WORKFLOW_STANDARD.md).
+- Existing published packages MUST retain their declared compatibility until their own approved release boundary authorizes a change. This Standard does not rewrite published artifacts or automatically widen/narrow existing constraints.
+- Outside documented technical requirements, the minimum MUST NOT be raised merely because a developer uses a newer local interpreter.
+- README and CI MUST distinguish the Composer eligibility range from the minors verified as supported. The constraint governs PHP interpreter technical eligibility. Host runtime, SAPI, server, and `php.ini` configuration are outside the Composer manifest contract.
 
 ### 15.2 PHP Extensions
 
@@ -726,7 +711,7 @@ Rules:
 | `ext-*` | `*` |
 | Stable runtime package | Caret constraint on an approved supported major |
 | Stable development tool | Compatible stable constraint |
-| Dev branch | Forbidden in a stable release |
+| Dev branch | Forbidden in a stable release. **Exception — controlled development consumption:** A `composer.json` that is operating as the resolution **root** at development time MAY declare a dev-branch constraint (e.g., `"dev-main"`) against an eligible Independent Base in development (see `PACKAGE_BUILDING_STANDARD.md` §3 for the eligibility condition). The root at any given invocation is the top-level composer.json being resolved: that may be an eligible Base A's own root when developing A independently (including when A itself directly depends on another eligible Base B), or a Host root when the Host consumes A and B. Only the VCS `repositories` entry and root-level stability authorization are root-only configuration under this authorized development permission; they MUST NOT appear in a release artifact or published composer.json when relying on this development permission — this does not modify the existing §15.3/§20 release and distribution exceptions. **Runtime dependency distinction:** A's direct runtime `require` on B (the declaration in A's distributed composer.json) is not root-only — it travels with A as an installed dependency so that Composer resolves B when A is installed; only the VCS `repositories` entry and root-level stability authorization are root-only configuration. **Stability authorization (reconciled with §24):** Global `minimum-stability: dev` is explicitly prohibited for this authorized development scope. When a Host root has `minimum-stability: stable` and must resolve an eligible Base B that is required at runtime by A (but used only transitively by the Host), Composer may fail to resolve B's dev-branch under a stable root. The Host root MAY authorize B's dev stability with a per-package constraint — e.g., declaring `"maatify/base-b": "dev-main"` in the Host's `require` for the purpose of stability authorization; this is a root-only stability authorization for Composer's resolution graph, not a declaration of direct runtime usage. A's runtime `require` on B in A's distributed composer.json remains the actual runtime dependency. The Host root MUST also declare B's VCS source in `repositories` for Composer to locate B. Directly used dependencies still require direct declarations per §15.3. Any per-package stability authorization is bounded to the authorized development scope and MUST NOT be treated as general permission for other packages in the same graph. |
 | Inline alias | Forbidden in a stable release |
 | Stability flag | Forbidden unless explicitly approved |
 | Exact pin | Allowed only for a documented compatibility reason |
@@ -839,6 +824,7 @@ Rules:
 Rules:
 
 - `LICENSE`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `composer.json`, the canonical Package Reference, and any consumer-facing Usage Guide, examples, or `llms.txt` required by `LIBRARY_PRESENTATION_STANDARD.md` MUST NOT be excluded from the Composer-distributed artifact.
+- When required by `std-public-contract-evolution` §8.1, the Artifact Root `DEPRECATIONS.md` MUST NOT be excluded from the Composer-distributed artifact.
 - Runtime source MUST NOT be excluded.
 - Secrets and development artifacts MUST NOT enter the archive.
 - Exclusions MUST be reviewed against the actual Composer-distributed package contents.
@@ -860,6 +846,8 @@ Long-lived decisions belong in documentation. A comment MAY be used only for a n
 ## 20. Custom Repositories
 
 The `repositories` field MUST NOT appear in a published reusable library under the normal Maatify package policy.
+
+**Exception — controlled development consumption:** The `composer.json` operating as the resolution **root** at development time MAY include a Composer VCS `repositories` entry for an eligible Independent Base in development (see `PACKAGE_BUILDING_STANDARD.md` §3 for the eligibility condition). This root may be an eligible Base A's own root when developing A independently (including when A depends on another eligible Base B), or a Host root consuming A and B. Conditions: (a) the VCS source is the actual authorized repository; (b) the entry is scoped to the declared development consumption and not used as a substitute for publishing through an approved Composer repository at or after the deferral end point; (c) it carries no embedded credentials; and (d) this exception's VCS entry MUST NOT appear in any release artifact or published `composer.json` of any package — for the Independent Base's own release artifact §15.3 governs, and the existing approved-distribution-decision exception at L862–868 is independently preserved and not altered by this exception. `repositories` declarations are root-package resolution configuration and are NOT inherited by further consumers — a Host that provides VCS entries for A and B in its own root uses those entries for resolution; consuming packages' own `repositories` declarations are ignored during Host-root resolution.
 
 Forbidden entries include:
 
@@ -1032,13 +1020,13 @@ The canonical form is:
 
 Rules:
 
-- The value MUST be the lowest PHP patch version admitted by the declared `require.php` constraint (for example `8.4.27` for a package supporting 8.4 and 8.5 under §15.1.1), so that root dependency resolution emulates the lowest supported, security-patched interpreter.
-- It MUST be a single concrete version. It MUST NOT be a range or a disjunction, and it MUST NOT be below a §15.1.1 floor for a package governed by that section.
-- It MUST NOT be higher than the lowest admitted version, and MUST NOT be used to hide an incompatibility.
-- It is a root dependency-resolution setting only. It is not the consumer-facing eligibility contract, which is `require.php` under §15.1, and it does not select, certify, or configure the PHP executing in any environment.
+- The value MUST be the lowest concrete PHP version admitted by the declared `require.php` constraint (for example `8.4.0` for `^8.4`, or `8.4.5` when a technical patch minimum is declared), so that technical minimum-platform dependency resolution emulates the lowest declared technical PHP target.
+- It MUST be a single concrete version. It MUST NOT be a range or a disjunction.
+- It MUST NOT be higher than the lowest admitted version, and MUST NOT be used to hide an incompatibility or mask newer compatible dependencies in CI (see `CI_WORKFLOW_STANDARD.md` §§5–6).
+- It is a technical minimum-platform dependency-resolution setting only. It is not the consumer-facing eligibility contract (which is `require.php` under §15.1), and it does not select, certify, or establish runtime security for the PHP executing in any environment.
 - Fake extension entries SHOULD NOT be added.
 - If an extension must be hidden to test portability, that decision belongs to explicit CI configuration.
-- Because the platform setting can emulate a version different from the executing environment, real platform requirements and the actual interpreter patch MUST still be verified under `CI_WORKFLOW_STANDARD.md`, including its §7.1.
+- Because the platform setting can emulate a version different from the executing environment, real platform requirements and the actual interpreter MUST still be verified under `CI_WORKFLOW_STANDARD.md` §§5 and 7.1.
 - The setting governs root dependency resolution; it does not force a consumer's PHP runtime.
 
 ### 23.4 `allow-plugins`
@@ -1141,7 +1129,7 @@ Additional rules:
 - Per-package flags such as `@dev`, `@alpha`, `@beta`, or `@RC` are forbidden without a documented temporary exception.
 - `prefer-stable` MUST NOT be treated as permission to retain unstable requirements.
 - Stability settings MUST NOT be weakened to work around an incorrect constraint.
-- Pre-release dependency work requires a separate approved release plan.
+- Pre-release dependency work requires a separate approved release plan. **Clarification — controlled development consumption:** Authorized development consumption of an eligible Independent Base (see `PACKAGE_BUILDING_STANDARD.md` §3) in a development root (Base A's own root when developing A, or a Host root consuming an eligible Base) within the declared authorized scope does not constitute "pre-release dependency work" in the meaning of the previous sentence; that obligation applies to ordinary pre-release dependency work outside the defined controlled development scope, not to authorized experimental consumption within it. §15.3 and this section are preserved in full for the Independent Base itself when preparing for its own release. At the deferral end point (before first qualifying release/RC), any development dependencies on an Independent Base must become eligible within the current release contract or an already-authorized exception.
 
 ---
 
@@ -1170,11 +1158,17 @@ Rules:
 - `.env` files, credentials, tokens, private keys, and machine-specific configuration MUST NOT be published.
 - IDE metadata and local task artifacts MUST NOT be part of the package distribution.
 - `composer.lock` MUST NOT be present in the reusable-library source distribution.
+- When this Standard's Composer distribution contract applies to an Artifact Root under §3, repository-development governance assets dedicated solely to governing or developing the package MUST NOT be shipped in distributed package archives (`git archive`, `composer archive`, or a `dist` archive served by an approved distribution channel). This category includes agent and development instructions, pinned operational Skills, helpers, and adapters, pinned Standards copies, and the Standards governance Manifest (common non-exhaustive examples, where present: `.agents/`, `.claude/`, `docs/php-engineering-standards/`, and `AGENTS.md`, scoped to the actual Artifact Root without prescribing a repository layout or requiring new files).
+  - These assets remain in Git and developer checkouts; this rule does NOT require deleting them from source, prohibiting source checkouts, altering the source-only canonical consumer delivery exception or evidence rules in §26.1, or governing Host-owned paths merely because an extractable Base Module Artifact Root resides inside a Host repository.
+  - `.gitattributes` with `export-ignore` is a suitable mechanism for controlling both archives (and `.gitattributes` itself MAY be excluded), but no specific `.gitattributes` mechanism, path list, metadata field, or new policy file is mandatory; any equivalent mechanism achieving the same archive result MAY be used.
+  - Exclusions MUST NOT omit any required file (runtime source, `composer.json`, legal/release/consumer documentation, Usage Guide, examples, `llms.txt`, `DEPRECATIONS.md` when applicable under §19.4, or other contractually required files) or leave broken local relative links inside documentation retained in the archive (when a remaining document needs to reference a repository-only file, it MUST use an explicit external reference rather than a broken local relative path).
+  - Tests, scripts, and general or consumer-facing documentation are NOT prohibited merely because they are used during development; consumer-facing documentation MUST NOT be reclassified as repository-development governance assets.
+  - Verification remains owned by the existing `CI_WORKFLOW_STANDARD.md` §2.5 and §2.5.2 (`RP-FILES` / `RP-DIST` across both actual archives) and §2.6 (`PAV`) contracts. Where the approved channel exposes `dist`, existing `PAV` MUST establish the absence of this prohibited class from the actual installed `dist` (directly or by proving complete content correspondence with its already qualified, checked representation); matching only required/release-facing files or relying on `RAV` PASS alone is insufficient evidence of absence, and any presence of this prohibited class in the installed `dist` MUST fail verification. This is an outcome requirement within the existing gate — not a new gate, engine, evidence schema, mandatory method/tool, or `CI_WORKFLOW_STANDARD.md` change — and does not apply this archive prohibition to an authorized source-only checkout under §26.1.
 - Runtime source, `composer.json`, `README.md`, `LICENSE`, `CHANGELOG.md`, `SECURITY.md`, the canonical Package Reference, and any applicable consumer-facing Usage Guide, examples, and `llms.txt` required by `LIBRARY_PRESENTATION_STANDARD.md` MUST remain available in the Composer-distributed artifact.
 - `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` are repository contribution/community surfaces; this Standard does not require them in every Composer archive unless a package explicitly makes them consumer documentation.
 - Tests and documentation MAY remain in source distributions.
 - The required file set is determined by the applicable Library Presentation contract; this Standard owns whether those files actually enter the Composer artifact. Every required file MUST be present in the distributed artifact and reflect the same exact Release Artifact Identity as the runtime and manifest.
-- `archive.exclude`, generated archive behavior, VCS-based dist behavior, and `.gitattributes` `export-ignore` MUST be reviewed together where applicable. No particular `.gitattributes` mechanism is mandatory. An exclusion rule MUST NOT defeat the required file set.
+- `archive.exclude`, generated archive behavior, VCS-based dist behavior, and `.gitattributes` `export-ignore` MUST be reviewed together where applicable. No particular `.gitattributes` mechanism is mandatory. An exclusion rule MUST NOT defeat the required file set. When the registry is required under §19.4, verify its root location, contents, and links in the resulting exact-target consumer-delivery artifact under the existing verification gates, including exposed `dist` where applicable. The publication-safety criteria for the registry and its evidence are owned by `std-public-contract-evolution` §11.2.
 - Generated archives MUST be inspected at Release Artifact Verification when custom archive exclusions or export rules exist; checks MUST inspect the resulting artifact, not only the source repository tree.
 - Package installation MUST NOT depend on files ignored by VCS or excluded from the distribution.
 - Composer repository metadata MAY expose a `source` checkout, a `dist` archive, or both for a package version. These are distinct delivery representations and MUST NOT be assumed to contain identical files. The applicable required-file set MUST be present in each representation that the package's approved distribution policy identifies as a consumer-delivery artifact.
@@ -1236,7 +1230,7 @@ This template contains no empty fields and applies when PHP is the only mandator
     "php",
     "maatify"
   ],
-  "homepage": "https://github.com/Maatify/{REPOSITORY_SLUG}",
+  "homepage": "https://github.com/{GITHUB_REPOSITORY}",
   "type": "library",
   "license": "{LICENSE_VALUE}",
   "authors": [
@@ -1247,8 +1241,8 @@ This template contains no empty fields and applies when PHP is the only mandator
     }
   ],
   "support": {
-    "issues": "https://github.com/Maatify/{REPOSITORY_SLUG}/issues",
-    "source": "https://github.com/Maatify/{REPOSITORY_SLUG}"
+    "issues": "https://github.com/{GITHUB_REPOSITORY}/issues",
+    "source": "https://github.com/{GITHUB_REPOSITORY}"
   },
   "autoload": {
     "psr-4": {
@@ -1444,8 +1438,8 @@ Automated verification of latest dependencies, lowest dependencies, platform req
 - [ ] Scripts contain no credentials.
 - [ ] No unsafe lifecycle hooks exist.
 - [ ] `sort-packages` is enabled.
-- [ ] `platform.php` is a single concrete version equal to the lowest patch admitted by `require.php`, and is not presented as the consumer eligibility contract.
-- [ ] For a new package, `require.php` rejects patches below every applicable §15.1.1 floor. Any forward Composer eligibility follows §15.1 and remains distinct from verified support.
+- [ ] `platform.php` is a single concrete version equal to the lowest technical PHP version admitted by `require.php`, and is not presented as the consumer eligibility contract or security certification.
+- [ ] For a new package, `require.php` reflects technical compatibility (`>= 8.4` minor, documented technical patch bounds only when justified). Any forward Composer eligibility follows §15.1 and remains distinct from verified support and runtime security qualification.
 - [ ] An existing published package's PHP constraint is changed only through its own approved compatibility boundary.
 - [ ] `optimize-autoloader` follows the approved package configuration policy.
 - [ ] Composer plugins are explicitly allowlisted when present.
@@ -1464,7 +1458,7 @@ Automated verification of latest dependencies, lowest dependencies, platform req
 - [ ] No credentials, local paths, or private task URLs exist.
 - [ ] `vendor/` is not committed.
 - [ ] As a Maatify Internal Policy, `composer.lock` is not committed.
-- [ ] Package archive rules preserve runtime source and required legal metadata.
+- [ ] Package archive rules preserve runtime source and required legal and consumer files. When required, the delivered `DEPRECATIONS.md` is present and its contents and links pass the existing publication-safety checks (§§19.4 and 26).
 - [ ] `composer validate --strict` succeeds.
 - [ ] Composer metadata matches README, package reference, GitHub metadata, and CI claims.
 - [ ] Latest-compatible dependency verification succeeds in CI.
@@ -1509,6 +1503,42 @@ Primary Composer references:
 Official Composer documentation remains authoritative for Composer mechanics. This Standard remains authoritative for Maatify package policy.
 
 ## Version History
+
+### `11.1.0`
+
+- Issue #280 (`DEC-076`): §§15.1 and 23.3 no longer route reusable packages to PHP interpreter security floors, freshness, or security-patch verification; that policy belongs to the project that owns the runtime. The technical `require.php` and `config.platform.php` contracts and verification of the actual interpreter under `CI_WORKFLOW_STANDARD.md` §§5 and 7.1 are unchanged.
+- `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor): an obligation is removed and none is added, so a package that complied with `11.0.0` remains compliant.
+- The link to the PHP Runtime Security Standard in the `10.0.0` entry below is now plain text, because package-only consumers no longer pin that file. The recorded wording is otherwise unchanged. `EDITORIAL / NO_CONTRACT_CHANGE`.
+- Frozen Version Baseline `11.0.0` (exact artifact blob `08265c4ee9fa240e5111e6418727241a0dc3fdc5`, proven by a completed VALID consumer Adoption at upstream Adoption Commit `8e44983ec6bdb63f53769f79ce137a1c530cad61`; identity withheld per `DEC-042`). Calculated once from this baseline: Minor → Mutable Candidate `11.1.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `11.0.0`
+
+- Issue #275 (`DEC-075`): require in §26 that, where the Composer distribution contract applies to an Artifact Root under §3, repository-development governance assets dedicated solely to governing or developing the package (including agent/development instructions, pinned operational Skills/helpers/adapters, pinned Standards copies, and the Standards governance Manifest) MUST NOT be shipped in distributed package archives (`git archive`, `composer archive`, or channel-served `dist`), while keeping them in Git and developer checkouts, keeping `.gitattributes` `export-ignore` non-mandatory (equivalent mechanisms permitted), preserving the required-file set, archive link integrity, permitted tests and consumer documentation, §26.1 source-only delivery, Host scope boundaries, and existing `CI_WORKFLOW_STANDARD.md` §§2.5/2.5.2/2.6 verification ownership without adding gates or tools. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major) — explicitly mandates exclusion of this asset class and removes any prior interpretation allowing repository-development governance assets to remain in distributed archives as documentation, so a previously compliant package may need to adjust its distribution exclusion rules.
+- Frozen Version Baseline: `10.1.0` (exact artifact blob `c6a6b702051d73edf253c37b1e23ec6098c68d15`, proven by completed VALID consumer Upgrade at upstream Adoption Commit `9dcad5d50792a52ae3855c3c015efd92e7ecc81c`, consumer integration commit `d6d728f600182d76a453bbbedc9592edfa101fdd`, Manifest blob `27606d05c31344756e569c25150021f8f4e2d7f6`, Resolution `VALID`; consumer identity withheld per `DEC-042`; subsequent adoption at `48aaf43afc08fa3766dc6320f7960b05a598e619` confirms the same blob and is not a new baseline). Calculated once from this baseline: Major → Mutable Candidate `11.0.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `10.1.0`
+
+- Issue #255 (`DEC-073`, R4/R5): §17 — prohibit global `minimum-stability: dev` for authorized development scope; add per-package stability authorization path (Host may authorize transitive dev dep via per-package constraint without direct-usage declaration); remove dev-branch-as-root-only contradiction — only VCS `repositories` entry and root-level stability authorization are root-only configuration; §24 reconciliation explicit. §20 — Host-side operating conditions moved to applicable Host owner `PROJECT_APPLICATION_ARCHITECTURE_STANDARD.md` §10. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor, cumulative into existing Minor candidate).
+- Issue #255 (`DEC-073`): add controlled development consumption contract in §§17/20/24 for an eligible Independent Base (see `PACKAGE_BUILDING_STANDARD.md` §3), covering dev-branch constraints, root VCS repositories, and release-plan exemption for the authorized development scope; multi-Base (A→B) scenario explicitly addressed; existing approved-distribution-decision exception at §20 preserved. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Issue #238 (F238-01, F238-03): clarify in §15.1 that PHP 32-bit is outside the default supported and verified platform scope unless explicitly included in the approved product support scope, and that this exclusion alone does not require a `php-64bit` Composer constraint (`DEC-069` records this Owner-approved default support-scope choice); replace hardcoded `github.com/Maatify/{REPOSITORY_SLUG}` URL placeholders/rules in §§5, 10.1, 11.2, and 28.1 with the actual GitHub repository identity (`{GITHUB_REPOSITORY}` owner/name), while preserving the `maatify` Composer vendor, canonical author metadata, support/security disclosure rules, and package-identity policy. `NORMATIVE / BACKWARD_COMPATIBLE_CONTRACT_CHANGE` (Minor).
+- Frozen Version Baseline: `10.0.0` (exact artifact blob `b8c31c1d1d7d00807c9c00758bbdd184fd00b46d`, completed VALID consumer Adoption at upstream Adoption Commit `14505abd4e3790a02c0e0830aa3bd273ebbc0e70`; identity withheld per `DEC-042`). Calculated once from this baseline: Minor → Mutable Candidate `10.1.0`. Candidate only; no Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed.
+
+### `10.0.0`
+
+- Issue #229 (`DEC-064`): separate reusable package/module technical PHP compatibility (`require.php`, `config.platform.php`) from central PHP security patch floors and CI/Host runtime security. Relocate the canonical security floor table out of §15.1.1 to PHP Runtime Security Standard (`std-php-runtime-security`). Update §§5, 15.1, 23.3, and 30 so `require.php` and `config.platform.php` express technical compatibility bounds (e.g. `^8.4` and `8.4.0` where appropriate) rather than tracking security patches. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major).
+- Owner-approved transition (`#issuecomment-7295467573`) protecting adopted `9.0.0` (exact baseline blob `ab9879cf51c742a59222f5cf8f64b5bbbf625278` treated conservatively as used per Owner direction, without fabricating an unverified Frozen Baseline record): `9.0.0` → `10.0.0`. Existing published packages retain their declared compatibility under §15.1.
+
+### `9.0.0`
+
+- Issue #221: raise the §15.1.1 security patch floors to PHP 8.4.28 and 8.5.13, the official `php.net` security releases of 19 November 2026 (14 and 17 GitHub security advisories respectively in the `php.net` ChangeLog, including fixes described as remote code execution). The `require.php` example, placeholder examples, and `config.platform.php` example follow the new floors. A previously compliant new-package constraint that admits PHP 8.4.27 or 8.5.12, such as the `8.0.0` example, becomes non-compliant. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major).
+- PHP 8.6 stays outside the floor table. Its first Stable release, 8.6.0, has no earlier patch for a floor to reject. Its eligibility and qualification continue to follow §15.1 and the absent-minor verification rule in §15.1.1.
+- `std-ci-workflow` does not restate floor numbers. Its existing §15.1.1 verification applies the new floors without a separate CI Standard change.
+- Frozen Version Baseline `8.0.0`, exact artifact blob `1c0d58b98f4fddf0e6266f5283a6d2ff5b587a9f`, proven by completed VALID consumer Adoption at upstream Adoption Commit `c1dbb2da062a35c45638abf2bcb2ae210140eb5d` (identity withheld per `DEC-042`). The calculation is made once from this baseline: Major → Mutable Candidate `9.0.0`. This is a candidate only. No Owner Version Finalization, Freeze, release, or consumer Adoption/Upgrade is claimed. Existing published packages keep their declared compatibility under §15.1.
+
+### `8.0.0`
+
+- Issue #209 (`DEC-056`): require Composer archive and VCS distribution to preserve the applicable Artifact Root registry. A previously compliant exclusion could omit it. `NORMATIVE / BREAKING_CONTRACT_CHANGE` (Major).
+- Owner-approved Mutable Candidate `8.0.0` from Frozen Baseline `7.0.0`, artifact blob `25038a44917a3cd387238e38a8c59105c2952488` at completed VALID Upgrade Adoption Commit `1f560795397f24bddcc3d09b982ff93a77f7154e`. [Owner Version Finalization on 2026-11-24](https://github.com/Maatify-ltd/php-engineering-standards/pull/210#issuecomment-7127402843).
 
 ### `5.0.0`
 

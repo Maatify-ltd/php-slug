@@ -24,11 +24,11 @@ final class UnicodeNfcClosureTest extends TestCase
         self::assertSame($expected, $text->generateFromSource($key, $input)->slug->value);
         self::assertSame($expected, $text->canonicalizeClaim($key, $input)->slug->value);
         $lookup = $text->canonicalizeLookup($key, $input);
-        self::assertSame(InputFormCanonicalityEnum::NON_CANONICAL, $lookup->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::NonCanonical, $lookup->canonicality);
         self::assertSame($expected, $lookup->canonicalSlug?->value);
         self::assertTrue(Normalizer::isNormalized($expected, Normalizer::FORM_C));
         self::assertSame($expected, $text->generateFromSource($key, $expected)->slug->value);
-        self::assertSame(InputFormCanonicalityEnum::CANONICAL, $text->canonicalizeLookup($key, $expected)->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Canonical, $text->canonicalizeLookup($key, $expected)->canonicality);
     }
 
     #[DataProvider('caseConversions')]
@@ -41,7 +41,7 @@ final class UnicodeNfcClosureTest extends TestCase
         self::assertSame($limit, $text->canonicalizeClaim($key, str_repeat($input, 160))->slug->value);
         self::assertSame($limit, $text->canonicalizeLookup($key, str_repeat($input, 160))->canonicalSlug?->value);
         self::assertSame($limit, $text->generateFromSource($key, str_repeat($input, 161))->slug->value);
-        self::assertSame(InputFormCanonicalityEnum::INVALID, $text->canonicalizeLookup($key, str_repeat($input, 161))->canonicality);
+        self::assertSame(InputFormCanonicalityEnum::Invalid, $text->canonicalizeLookup($key, str_repeat($input, 161))->canonicality);
         $this->expectException(SlugInvalidArgumentException::class);
         $text->canonicalizeClaim($key, str_repeat($input, 161));
     }

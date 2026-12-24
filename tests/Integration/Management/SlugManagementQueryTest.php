@@ -60,7 +60,7 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
         self::assertSame('alias-one', $aliases->data[0]->claim->slug->value);
         self::assertSame(25, $engine->listAliases(new AliasCriteria($identity, new PageRequest()))->perPage);
 
-        $history = $engine->getHistory(new HistoryCriteria($identity, new PageRequest(1, 10), HistoryEventTypeEnum::ASSIGNED));
+        $history = $engine->getHistory(new HistoryCriteria($identity, new PageRequest(1, 10), HistoryEventTypeEnum::Assigned));
         self::assertSame(4, $history->total);
         self::assertSame(1, $history->filtered);
         self::assertSame('ASSIGNED', $history->data[0]->eventType->value);
@@ -77,7 +77,7 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
         ));
         self::assertSame(4, $registry->total);
         self::assertSame(4, $registry->filtered);
-        self::assertSame(RegistryRoleEnum::CURRENT_CANONICAL, $registry->data[3]->role);
+        self::assertSame(RegistryRoleEnum::CurrentCanonical, $registry->data[3]->role);
 
         $bindings = $engine->searchBindings(new BindingSearchCriteria(
             $identity->scopeProfile,
@@ -92,7 +92,7 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
             $identity->scopeProfile,
             new PageRequest(1, 10),
             slugPrefix: 'alias-',
-            role: RegistryRoleEnum::ACTIVE_ALIAS,
+            role: RegistryRoleEnum::ActiveAlias,
         ));
         self::assertSame(2, $searched->filtered);
     }
@@ -261,8 +261,8 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
         $transition = $engine->transitionScope(new TransitionScopeCommand(
             $source,
             $targetScope,
-            ScopeTransitionModeEnum::MOVE,
-            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::EXACT, 'history-moved'),
+            ScopeTransitionModeEnum::Move,
+            new ScopeTransitionClaimIntentDTO(ClaimIntentModeEnum::Exact, 'history-moved'),
             1,
             new AuditContextDTO(),
         ));
@@ -272,8 +272,8 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
         $targetHistory = $engine->searchHistory(new HistorySearchCriteria(new PageRequest(1, 10), $targetScope));
         self::assertSame(2, $sourceHistory->filtered);
         self::assertSame(1, $targetHistory->filtered);
-        self::assertSame(HistoryEventTypeEnum::SCOPE_TRANSITIONED_OUT, $sourceHistory->data[0]->eventType);
-        self::assertSame(HistoryEventTypeEnum::SCOPE_TRANSITIONED_IN, $targetHistory->data[0]->eventType);
+        self::assertSame(HistoryEventTypeEnum::ScopeTransitionedOut, $sourceHistory->data[0]->eventType);
+        self::assertSame(HistoryEventTypeEnum::ScopeTransitionedIn, $targetHistory->data[0]->eventType);
 
         $packageWide = $engine->searchHistory(new HistorySearchCriteria(new PageRequest(1, 10)));
         self::assertSame(3, $packageWide->total);
@@ -364,7 +364,7 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
 
         $from = new \DateTimeImmutable('2026-01-01T02:00:00.000001+02:00');
         $until = new \DateTimeImmutable('2026-01-01T00:00:00.000002Z');
-        $page = $engine->searchHistory(new HistorySearchCriteria(new PageRequest(1, 10, 'occurred_at', 'ASC'), $identity->scopeProfile, HistoryEventTypeEnum::ASSIGNED, $from, $until));
+        $page = $engine->searchHistory(new HistorySearchCriteria(new PageRequest(1, 10, 'occurred_at', 'ASC'), $identity->scopeProfile, HistoryEventTypeEnum::Assigned, $from, $until));
         self::assertSame(2, $page->total);
         self::assertSame(1, $page->filtered);
         self::assertSame(1, $page->data[0]->sequenceNo);
@@ -471,7 +471,7 @@ final class SlugManagementQueryTest extends MySqlIntegrationTestCase
         self::assertSame(2, $unfiltered->filtered);
         self::assertTrue($unfiltered->hasNext);
 
-        foreach ([null, RegistryRoleEnum::CURRENT_CANONICAL] as $role) {
+        foreach ([null, RegistryRoleEnum::CurrentCanonical] as $role) {
             $page = $engine->inspectRegistry(new RegistryCriteria($missing->scopeProfile, $request, $missing, $role));
             self::assertSame(2, $page->total);
             self::assertSame(0, $page->filtered);
