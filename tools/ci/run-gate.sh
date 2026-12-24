@@ -120,6 +120,10 @@ syntax() {
     fi
     for file in "${files[@]}"; do
         php -l "$file" >/dev/null
+        if ! grep -qxF 'declare(strict_types=1);' "$file"; then
+            echo "Missing strict types declaration: $file" >&2
+            exit 1
+        fi
     done
     if [[ -f .php-cs-fixer.php ]]; then
         php -l .php-cs-fixer.php >/dev/null
@@ -149,7 +153,7 @@ style() {
         echo 'PHP CS Fixer is unavailable; run a dependency gate first.' >&2
         exit 1
     fi
-    vendor/bin/php-cs-fixer fix --dry-run --diff --allow-risky=yes --sequential --using-cache=no
+    vendor/bin/php-cs-fixer fix --dry-run --diff --sequential --using-cache=no
     php tools/ci/test-per-cs31.php
     php tools/ci/verify-per-cs31.php
 }
@@ -279,7 +283,7 @@ Gates:
   syntax           PHP syntax for src/, tests/, tools/, examples/, and PHP tool configuration
   phpstan          PHPStan max using phpstan.neon
   php-runtime MINOR Verify and record the actual Stable PHP interpreter for MINOR
-  style            Composite PER-CS 3.1 verification (PHP CS Fixer + supplemental verifier)
+  style            Formatting check (PHP CS Fixer, non-mutating) and local supplemental rules
   audit            Composer security and abandoned-package audit
   schema           Verify the package-owned schema path exists
   workflow-lint    actionlint for every .github/workflows/*.yml|*.yaml

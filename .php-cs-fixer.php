@@ -19,7 +19,6 @@ return (new Config())
         'method_argument_space' => ['on_multiline' => 'ignore'],
         // PER-CS 3.1 permits any clear fall-through comment. The supplemental verifier checks intent.
         'no_break_comment' => false,
-        'declare_strict_types' => true,
     ])
     ->setFinder(
         Finder::create()

@@ -53,7 +53,19 @@ Run the applicable gates from the repository root before submitting a pull reque
 ```bash
 bash tools/ci/run-gate.sh latest-quality
 ```
-This runs PHPStan and PHP-CS-Fixer.
+This runs PHPStan, the formatting check, and the other quality checks.
+
+The formatting contract is the version-controlled [`.php-cs-fixer.php`](.php-cs-fixer.php): the non-risky `@PER-CS3x0` preset with the narrow adjustments explained in that file. Apply it or check it without changing files:
+
+```bash
+composer format
+```
+
+```bash
+composer format:check
+```
+
+The style gate runs the same non-mutating check. It also runs `tools/ci/verify-per-cs31.php`, a repository-owned set of narrow rules for operator placement, enum case names, multi-line layouts, and fall-through comments that the preset does not cover. These are local rules. They do not claim complete PER Coding Style 3.1 coverage, and the adopted [PHP Coding Style Standard](docs/php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) does not require them. The syntax check requires `declare(strict_types=1);` in every maintained PHP file.
 
 Verify and record the running Stable PHP interpreter for the PHP 8.4 lane, then check the declared Composer constraint boundaries:
 
